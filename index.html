@@ -843,17 +843,31 @@ function foldHelp(on){ $('help').classList.toggle('folded', !!on); }
 // ===================== UTILIDADES =====================
 // ---- Moneda: se puede ver todo en la moneda original, en euros o en dólares ----
 // FX = euros que vale 1 unidad de cada moneda. Se actualiza con el cambio del BCE (frankfurter.dev).
-const FX = { EUR: 1, USD: 0.92, JPY: 0.0061, date: null };
+const FX = { EUR: 1, USD: 0.86, JPY: 0.0055, GBP: 1.14, date: null };
 const USD_EUR = () => FX.USD;
-let CUR = (() => { try { const c = localStorage.getItem('moneda'); return ['EUR', 'USD'].includes(c) ? c : 'orig'; } catch (e) { return 'orig'; } })();
+// por defecto todo en euros (se puede cambiar en el selector 💱)
+let CUR = (() => { try { const c = localStorage.getItem('moneda2'); return ['EUR', 'USD', 'JPY', 'GBP', 'orig'].includes(c) ? c : 'EUR'; } catch (e) { return 'EUR'; } })();
 const fmtMoney = (v, cur, d) => new Intl.NumberFormat(LOCALE(), { style: 'currency', currency: cur, currencyDisplay: cur === 'JPY' ? 'narrowSymbol' : 'symbol', minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
 const money = (v, cur, d = 2) => {
   if (v == null || v === '' || Number(v) === 0) return null;
   const orig = fmtMoney(Number(v), cur, d);
   if (CUR === 'orig' || CUR === cur || !FX[cur]) return orig;
   // convertido: se marca con un subrayado de puntos y el precio original en el título
-  return `<span class="conv" data-o="${orig}" title="${T('Convertido de {0}', orig)}">${fmtMoney(Number(v) * FX[cur] / FX[CUR], CUR, 2)}</span>`;
+  return `<span class="conv" data-o="${orig}" title="${T('Convertido de {0}', orig)}">${fmtMoney(Number(v) * FX[cur] / FX[CUR], CUR, CUR === 'JPY' ? 0 : 2)}</span>`;
 };
+// pasa un importe de la moneda c a la moneda elegida (null si se ven las monedas originales)
+const fxTo = (v, c) => v == null || v === '' || CUR === 'orig' || !FX[c] || !FX[CUR] ? null : Number(v) * FX[c] / FX[CUR];
+// { EUR: 362, USD: 23, JPY: 980 } → { EUR: 387,9 } : todo sumado en la moneda elegida
+const fxJoin = tot => { if (CUR === 'orig') return tot; const o = {};
+  for (const [c, v] of Object.entries(tot)) { const x = fxTo(v, c), k = x == null ? c : CUR; o[k] = (o[k] || 0) + (x == null ? v : x); } return o; };
+// copia de una carta guardada con sus precios ya pasados a la moneda elegida (para sumar y ordenar)
+const fxItem = i => { if (CUR === 'orig' || !i.cur || !FX[i.cur] || i.cur === CUR) return i;
+  const bc = i.buyCur || i.cur, tc = i.tcur || i.cur;
+  return { ...i, value: fxTo(i.value, i.cur), prevValue: fxTo(i.prevValue, i.cur), cur: CUR,
+    ...(i.buy != null && FX[bc] ? { buy: fxTo(i.buy, bc) || 0, buyCur: CUR } : {}),
+    ...(i.target && FX[tc] ? { target: fxTo(i.target, tc), tcur: CUR } : {}) }; };
+// valor de un día del historial de la colección ({ EUR: …, JPY: … }) en la moneda cur
+const fxDay = (h, cur) => !h ? 0 : CUR === 'orig' ? h[cur] : Object.entries(h).reduce((s, [c, v]) => s + (fxTo(v, c) || 0), 0);
 const usd = v => money(v, 'USD');
 const eur = v => money(v, 'EUR');
 const fecha = d => d ? new Date(d).toLocaleDateString(LOCALE()) : '';
@@ -3009,7 +3023,7 @@ function showProgress(){
 // ---------------------------------------------------------------- INICIO (dashboard) Y ESTADÍSTICAS
 const hist = () => LS.get(HKEY, {});
 function colSummary(){
-  const it = colStats.items.filter(i => i.qty > 0);
+  const it = colStats.items.filter(i => i.qty > 0).map(fxItem);
   const tot = {}; for (const i of it) if (i.value && i.cur) tot[i.cur] = (tot[i.cur] || 0) + i.value * i.qty;
   const cur = Object.entries(tot).sort((a, b) => b[1] - a[1])[0]?.[0];
   let inv = 0, pl = 0, nb = 0;
@@ -3017,7 +3031,7 @@ function colSummary(){
   return { it, tot, cur, inv, pl, nb, cards: it.reduce((s, i) => s + i.qty, 0) };
 }
 const fm = (v, c) => money(v, c, c === 'JPY' ? 0 : 2) || money(0.001, c, c === 'JPY' ? 0 : 2);
-const totTxt = tot => Object.entries(tot).sort((a, b) => b[1] - a[1]).map(([c, v]) => fm(v, c)).join(' + ') || '—';
+const totTxt = tot => Object.entries(fxJoin(tot)).sort((a, b) => b[1] - a[1]).map(([c, v]) => fm(v, c)).join(' + ') || '—';
 // cartas consultadas con al menos 2 precios en días distintos: subidas y bajadas reales
 function movers(){
   const H = hist();
@@ -3052,7 +3066,7 @@ function colHist(){
 }
 function colChart(cur){
   const H = colHist();
-  const pts = Object.keys(H).sort().filter(d => H[d][cur]).map(d => ({ l: new Date(d).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' }), v: H[d][cur] }));
+  const pts = Object.keys(H).sort().filter(d => fxDay(H[d], cur)).map(d => ({ l: new Date(d).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' }), v: fxDay(H[d], cur) }));
   return pts.length >= 2 ? chartHTML(pts, cur) : '';
 }
 const cardTile = (img, name, price, attrs, rank, g, pts, tg) => `<button ${attrs}>${tg ? tileTags(tg.of, tg.gmr, tg.str, tg.st) : ''}${rank ? `<span class="rk">${rank}</span>` : ''}${g && ICONS[g] ? `<span class="gi" title="${esc(GAMES[g]?.label || '')}">${ICONS[g]}</span>` : ''}${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="noimg">🃏</span>'}<span class="nm2">${esc(name)}</span><b>${price || ''}</b>${sparkHTML(pts)}</button>`;
@@ -3785,7 +3799,7 @@ const kindName = k => (KINDS.find(x => x[0] === k) || ['', ''])[1];
 const CONDS = ['Mint', 'Near Mint', 'Excellent', 'Good', 'Light Played', 'Played', 'Poor'];
 const fmt = (v, c) => money(v, c, c === 'JPY' ? 0 : 2);
 const sumBy = (arr, f) => { const t = {}; for (const i of arr) { const r = f(i); if (r && r[1] != null && !isNaN(r[1])) t[r[0]] = (t[r[0]] || 0) + r[1]; } return t; };
-const show = t => Object.entries(t).filter(([, v]) => v).map(([c, v]) => fmt(v, c)).join(' + ') || '—';
+const show = t => Object.entries(fxJoin(t)).filter(([, v]) => v).map(([c, v]) => fmt(v, c)).join(' + ') || '—';
 const listsOf = i => Array.isArray(i.lists) ? i.lists : [];
 // historial del valor de la colección (un punto por día, en este dispositivo)
 function recordColValue(tot){
@@ -3872,17 +3886,18 @@ function showMine(view, keep){
     && (kindFilter === 'all' || kindOf(i) === kindFilter)
     && toks.every(k => normName([i.name, i.label, i.set, i.rarity, i.cond, i.lang, ...listsOf(i)].join(' ')).includes(k)));
   const q = i => view === 'fav' ? 1 : i.qty;
-  // dashboard
-  const tot = sumBy(list, i => i.value && i.cur ? [i.cur, i.value * q(i)] : null);
-  const withBuy = list.filter(i => i.buy != null && i.qty > 0);
+  // dashboard (con los precios pasados a la moneda elegida, para poder sumarlos y compararlos)
+  const lc = list.map(fxItem);
+  const tot = sumBy(lc, i => i.value && i.cur ? [i.cur, i.value * q(i)] : null);
+  const withBuy = lc.filter(i => i.buy != null && i.qty > 0);
   const inv = sumBy(withBuy, i => [i.buyCur || i.cur, i.buy * i.qty]);
   const pl = sumBy(withBuy.filter(i => i.value && (i.buyCur || i.cur) === i.cur), i => [i.cur, (i.value - i.buy) * i.qty]);
   const invSame = sumBy(withBuy.filter(i => i.value && (i.buyCur || i.cur) === i.cur), i => [i.cur, i.buy * i.qty]);
   const plTxt = Object.entries(pl).map(([c, v]) => `<span class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : '−'}${fmt(Math.abs(v), c) || fmt(0.001, c)}${invSame[c] ? ` (${(v / invSame[c] * 100).toFixed(1)}%)` : ''}</span>`).join(' ') || '—';
   const mainCur = Object.entries(tot).sort((a, b) => b[1] - a[1])[0]?.[0];
-  const top = list.filter(i => i.value && i.cur === mainCur).sort((a, b) => b.value - a.value).slice(0, 5);
+  const top = lc.filter(i => i.value && i.cur === mainCur).sort((a, b) => b.value - a.value).slice(0, 5);
   let H = {}; try { H = JSON.parse(localStorage.getItem('pc_colhist_' + user?.uid)) || {}; } catch (e) {}
-  const hpts = Object.keys(H).sort().filter(d => H[d][mainCur]).map(d => ({ l: new Date(d).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' }), v: H[d][mainCur] }));
+  const hpts = Object.keys(H).sort().filter(d => fxDay(H[d], mainCur)).map(d => ({ l: new Date(d).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' }), v: fxDay(H[d], mainCur) }));
   const nCards = view === 'fav' ? list.length : list.reduce((s, i) => s + i.qty, 0);
   const dash = view === 'col' && all.length ? `
     <div class="kpis">
@@ -3899,14 +3914,15 @@ function showMine(view, keep){
   // orden
   // «Especiales»: el número delante sirve para ordenar los grupos (con sello, Overframe, GMR, Starlight, normales)
   const key2 = i => groupBy === 'kind' ? `${KINDS.findIndex(x => x[0] === kindOf(i)) + 1}. ${kindName(kindOf(i))}` : groupBy === 'rarity' ? (i.rarity || '—') : groupBy === 'cond' ? (i.cond || T('Sin estado')) : groupBy === 'none' ? '' : (i.set || T('Sin expansión'));
-  const plOf = i => i.buy != null && i.value ? (i.value - i.buy) * (i.qty || 1) : -1e12;
+  const eurOf = i => i.value ? (FX[i.cur] ? i.value * FX[i.cur] : i.value) : 0;   // para ordenar precios de monedas distintas
+  const plOf = i => { const c = fxItem(i); return c.buy != null && c.value ? (c.value - c.buy) * (c.qty || 1) : -1e12; };
   const SORTS = { num: (a, b) => (a.label || a.name).localeCompare(b.label || b.name, 'en', { numeric: true }),
-    hi: (a, b) => (b.value || 0) * q(b) - (a.value || 0) * q(a), lo: (a, b) => (a.value || 1e12) - (b.value || 1e12),
+    hi: (a, b) => (eurOf(b) || 0) * q(b) - (eurOf(a) || 0) * q(a), lo: (a, b) => (eurOf(a) || 1e12) - (eurOf(b) || 1e12),
     name: (a, b) => a.name.localeCompare(b.name), pl: (a, b) => plOf(b) - plOf(a),
     new: (a, b) => (b.updated?.toMillis?.() || 0) - (a.updated?.toMillis?.() || 0) };
   const tree = {};
   for (const i of list) ((tree[i.game] ||= {})[key2(i)] ||= []).push(i);
-  const sumOf = arr => show(sumBy(arr, i => i.value && i.cur ? [i.cur, i.value * q(i)] : null));
+  const sumOf = arr => show(sumBy(arr.map(fxItem), i => i.value && i.cur ? [i.cur, i.value * q(i)] : null));
   const row = i => {
     const ch = i.prevValue && i.value && i.prevValue !== i.value ? (i.value - i.prevValue) / i.prevValue * 100 : null;
     const ipl = i.buy != null && i.value && (i.buyCur || i.cur) === i.cur ? (i.value - i.buy) * i.qty : null;
@@ -3915,7 +3931,7 @@ function showMine(view, keep){
       <span class="mthumb">${i.img ? `<img src="${esc(i.img)}" alt="" loading="lazy">` : '<span class="noimg">🃏</span>'}${thumbTags(i)}</span>
       <div class="mi"><button class="link mopen">${esc(i.name)}</button>${i.game === 'yugioh' && (i.of || isOF(i.label)) ? ' ' + OF_BADGE : ''}${i.game === 'yugioh' && isGMR(i.rarity || i.label) ? ' ' + GMR_BADGE : ''}${i.game === 'yugioh' && isStR(i.rarity || i.label) ? ' ' + STR_BADGE : ''}${i.game === 'yugioh' && isStamp(i.label) ? ' ' + STAMP_BADGE(i.set) : ''}
         <div class="note">${esc(ofText([i.label, groupBy === 'rarity' ? i.set : i.rarity].filter(Boolean).join(' · ')))}</div>
-        <div class="note"><b>${esc(i.price || '')}</b>${window.pcSpark ? window.pcSpark(window.pcHistOf?.(i)) : ''}${ch != null ? ` <span class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '▲' : '▼'}${Math.abs(ch).toFixed(1)}%</span>` : ''}
+        <div class="note"><b>${(i.value && i.cur && fmt(i.value, i.cur)) || esc(i.price || '')}</b>${window.pcSpark ? window.pcSpark(window.pcHistOf?.(i)) : ''}${ch != null ? ` <span class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '▲' : '▼'}${Math.abs(ch).toFixed(1)}%</span>` : ''}
           ${i.buy != null ? ` · ${T('Compra')}: ${fmt(i.buy, i.buyCur || i.cur) || '0'}${ipl != null ? ` <span class="${ipl >= 0 ? 'up' : 'down'}">(${ipl >= 0 ? '+' : '−'}${fmt(Math.abs(ipl), i.cur) || '0'})</span>` : ''}` : ''}
           ${i.updated?.toDate ? ' · ' + T('Precio guardado el {0}. Abre la carta para actualizarlo.', i.updated.toDate().toLocaleDateString(LOCALE())) : ''}</div>
         <div class="tags">${i.cond ? `<span class="tag cond">${esc(i.cond)}</span>` : ''}${i.lang ? `<span class="tag">${esc(i.lang)}</span>` : ''}${i.buyDate ? `<span class="tag">🗓 ${esc(new Date(i.buyDate).toLocaleDateString(LOCALE()))}</span>` : ''}
@@ -4071,7 +4087,7 @@ window.cuentaAPI = {
 <!-- Sobre diario con una carta (bronce, plata u oro) -->
 <script type="module" src="sobre.js?v=6"></script>
 <!-- Autocompletar, enlaces de cada carta, tendencias del mercado y moneda (web) -->
-<script src="extras.js?v=4"></script>
+<script src="extras.js?v=5"></script>
 <!-- Mazos de Yu-Gi-Oh!: crear con tu colección y buscar mazos de torneo (en «Reglas») -->
 <script src="mazos.js?v=8"></script>
 </body>

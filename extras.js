@@ -41,17 +41,17 @@
   });
 
   // ---------------- MONEDA ----------------
-  const CURS = [['orig', 'Moneda original', '🌐'], ['EUR', 'Euros (€)', '€'], ['USD', 'Dólares (US$)', '$']];
+  const CURS = [['EUR', 'Euros (€)', '€'], ['USD', 'Dólares (US$)', '$'], ['JPY', 'Yenes (¥)', '¥'], ['GBP', 'Libras (£)', '£'], ['orig', 'Moneda original', '🌐']];
   $('curbox').innerHTML = `<button class="gchip" id="cursel" aria-haspopup="listbox" aria-expanded="false"></button><div class="lmenu" id="curmenu" role="listbox"></div>`;
   function drawCur(){
     const c = CURS.find(x => x[0] === CUR);
-    $('cursel').textContent = `💱 ${c[0] === 'orig' ? '€ / $' : c[2]} ▾`;
+    $('cursel').textContent = `💱 ${c[0] === 'orig' ? '€ / $ / ¥' : c[2]} ▾`;
     $('cursel').title = T('Moneda de los precios');
     $('curmenu').innerHTML = CURS.map(([k, t, ico]) => `<button data-cur="${k}" class="${k === CUR ? 'on' : ''}">${ico} ${T(t)}</button>`).join('') +
-      `<div class="note" style="padding:6px 10px 2px;margin:4px 0 0;border-top:1px solid var(--line)">${T('Cambio del BCE')}${FX.date ? ' · ' + fecha(FX.date) : ''}: 1 € = ${(1 / FX.USD).toFixed(3)} US$</div>`;
+      `<div class="note" style="padding:6px 10px 2px;margin:4px 0 0;border-top:1px solid var(--line)">${T('Cambio del BCE')}${FX.date ? ' · ' + fecha(FX.date) : ''}:<br>1 € = ${(1 / FX.USD).toFixed(3)} US$ · ${Math.round(1 / FX.JPY)} ¥ · ${(1 / FX.GBP).toFixed(3)} £</div>`;
     $('curmenu').querySelectorAll('[data-cur]').forEach(b => b.onclick = () => {
       CUR = b.dataset.cur;
-      try { localStorage.setItem('moneda', CUR); } catch (e) {}
+      try { localStorage.setItem('moneda2', CUR); } catch (e) {}
       $('curmenu').classList.remove('open');
       drawCur(); refresh();
     });
@@ -60,9 +60,9 @@
   document.addEventListener('click', e => { if (!e.target.closest('#curbox')) $('curmenu').classList.remove('open'); });
   // vuelve a dibujar lo que haya en pantalla
   function refresh(){ if (view === 'home') window.GX?.drawHome(); else if (redraw) redraw(); }
-  fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD,JPY').then(r => r.ok ? r.json() : null).then(d => {
+  fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD,JPY,GBP').then(r => r.ok ? r.json() : null).then(d => {
     if (!d?.rates?.USD) return;
-    FX.USD = 1 / d.rates.USD; if (d.rates.JPY) FX.JPY = 1 / d.rates.JPY; FX.date = d.date;
+    FX.USD = 1 / d.rates.USD; if (d.rates.JPY) FX.JPY = 1 / d.rates.JPY; if (d.rates.GBP) FX.GBP = 1 / d.rates.GBP; FX.date = d.date;
     drawCur();
     if (CUR !== 'orig') refresh();
   }).catch(() => {});
