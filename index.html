@@ -1781,11 +1781,18 @@ const BW_RAR = [[/プリズマティック/, 'Prismatic Secret Rare'], [/クォ�
   [/ミレニアム/, 'Millennium Rare'], [/プラチナ/, 'Platinum Secret Rare'], [/シークレット/, 'Secret Rare'], [/ウルトラパラレル/, 'Ultra Parallel Rare'],
   [/スーパーパラレル/, 'Super Parallel Rare'], [/ノーマルパラレル/, 'Normal Parallel Rare'], [/ウルトラ/, 'Ultra Rare'], [/スーパー/, 'Super Rare'],
   [/ノーマル/, 'Common'], [/レア/, 'Rare']];
+// marca del dibujo en BIGWEB («[b]EX版») -> texto corto
+const BW_ART = [[/石板/g, 'tablilla'], [/地球/g, 'Tierra'], [/25周年キャンペーン/g, 'campaña 25 aniversario'], [/絵違い/g, 'otro dibujo'], [/版/g, '']];
+const bwArt = t => { t = String(t || '').trim(); if (!t) return ''; const m = t.match(/^\[([a-z0-9]+)\]\s*(.*)$/i);
+  let d = m ? m[2] : t; for (const [re, w] of BW_ART) d = d.replace(re, w);
+  return T('dibujo') + ' ' + (m ? m[1].toUpperCase() : '') + (d.trim() ? ' (' + d.trim() + ')' : ''); };
 const bwRar = w => (BW_RAR.find(([re]) => re.test(w || '')) || [, ''])[1];
 const jpPrices = code => { const k = String(code).toUpperCase();
   return jpCache[k] ||= getJSON(`https://api.bigweb.co.jp/products?game_id=9&name=${encodeURIComponent(k)}&page=1`).then(j => ({
     updated: new Date().toISOString(),
-    list: (j?.items || []).filter(x => String(x.fname || '').toUpperCase() === k && x.price > 0 && !x.is_hidden_price).map(x => ({
+    // las versiones con otro dibujo llevan el código con una marca detrás: «QCAC-JP021[b]EX版», «QCAC-JP021[c]地球»
+    list: (j?.items || []).filter(x => String(x.fname || '').toUpperCase().replace(/\[.*$/, '').trim() === k && x.price > 0 && !x.is_hidden_price).map(x => ({
+      a: bwArt(String(x.fname || '').slice(k.length)),
       r: bwRar(x.rarity?.web) || x.rarity?.slip || '', rj: x.rarity?.web || x.rarity?.slip || '', n: x.name || '', y: Number(x.price), s: String(x.stock_count ?? ''),
       c: x.condition?.web && !/プレイ用/.test(x.condition.web) ? x.condition.web : '', of: /【OF】|オーバーフレーム/.test((x.rarity?.slip || '') + (x.rarity?.web || '') + (x.name || '')) })) }))
     .catch(() => (delete jpCache[k], null)); };
@@ -2095,7 +2102,7 @@ function yugiohView(c, set, scan, group = [], pr = null, loc = {}){
   if (se && isGMR(set) && sp && (se / sp > 3 || se / sp < 0.2)) se = null; // emparejamiento dudoso con otra versión
   const approx = !sp && set && Number(set.set_price) ? Number(set.set_price) : null; // TCGplayer no la vende: dato orientativo
   const jy = set?.ocg && loc.jp?.length ? Math.min(...loc.jp.map(x => x.y)) : null; // precio en Japón (yenes)
-  if (jy) { rows.unshift(['#Precio en Japón (BIGWEB)'], ...loc.jp.map(x => [`${esc(x.rj)}${x.c ? ' · ' + esc(x.c) : ''}`, yen(x.y) + (jpStock(x.s) ? ` <small>(${jpStock(x.s)})</small>` : '')]),
+  if (jy) { rows.unshift(['#Precio en Japón (BIGWEB)'], ...loc.jp.map(x => [`${esc(x.rj)}${x.a ? ' · ' + esc(x.a) : ''}${x.c ? ' · ' + esc(x.c) : ''}`, yen(x.y) + (jpStock(x.s) ? ` <small>(${jpStock(x.s)})</small>` : '')]),
     [T('En euros'), '≈ ' + fmtMoney(jy * FX.JPY, 'EUR', 2)], [T('En dólares'), '≈ ' + fmtMoney(jy * FX.JPY / FX.USD, 'USD', 2)]); }
   return {
     gmr: isGMR(set), str: isStR(set), stamp: isStamp(set) ? stampName(set.set_name) : '', overframe: isOF(set), ofNoScan: isOF(set) && !set.ocg && !!scan && !scan.extra?.includes('EA'),
