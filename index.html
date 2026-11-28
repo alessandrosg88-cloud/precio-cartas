@@ -134,6 +134,7 @@ window.PC_BG = /[?&]bg=1\b/.test(location.search) && window.parent !== window;</
   .stb{display:inline-block;vertical-align:middle;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:800}
   .chip.stc{border-color:#e0462f}
   .gchips{margin:0 0 12px}
+  .addall{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px}
   .mkinds{margin:0 0 12px}
   .vspec:empty{display:none} .vspec{margin:0 0 12px}
   .vspecs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
@@ -1279,14 +1280,16 @@ document.addEventListener('keydown', e => {
 
 // Rejilla de cartas (resultados de búsqueda o expansión entera)
 // items: [{ img, title, sub, price, open }]
-function renderGrid(title, items, { sort, rel, chips } = {}){
-  let chip = -1;
+function renderGrid(title, items, { sort, rel, chips, addAll } = {}){
+  let chip = -1, armed = false;
   const draw = list => {
     redraw = () => $('q').value.trim() ? search() : (out.innerHTML = ''); // al cambiar idioma se vuelve a buscar
     out.innerHTML = `${backBtn()}
       <div class="bar"><h2>${title}</h2>
         ${sort ? `<select id="sort"><option value="num">${T(rel ? 'Más relevantes primero' : 'Ordenar por número')}</option><option value="hi">${T('Más caras primero')}</option><option value="lo">${T('Más baratas primero')}</option></select>` : ''}
       </div>
+      ${addAll && window.cuentaAPI?.addMany && items.some(i => i.col) ? `<div class="addall"><button class="gbtn" id="addall">${T('➕ Añadir las {0} a mi colección', pool().filter(i => i.col).length)}</button>
+        <span class="note">${T('Las que ya tienes no se duplican. Las nuevas se marcan con la lista #{0}.', esc(addAll))}</span></div>` : ''}
       ${chips?.length ? `<div class="chips gchips"><button class="chip${chip < 0 ? ' on' : ''}" data-c="-1">${T('Todas')} <small>${items.length}</small></button>${chips.map((c, k) =>
         `<button class="chip${chip === k ? ' on' : ''}" data-c="${k}">${c.t} <small>${items.filter(c.f).length}</small></button>`).join('')}</div>` : ''}
       <div class="list">${list.map((it, k) => `<div class="item${it.real ? ' rep' : ''}" data-k="${k}">${it.tags || ''}
@@ -1306,11 +1309,23 @@ function renderGrid(title, items, { sort, rel, chips } = {}){
       $('sort').value = sortMode;
       $('sort').onchange = e => { sortMode = e.target.value; draw(sorted()); };
     }
-    out.querySelectorAll('.gchips .chip').forEach(b => b.onclick = () => { chip = Number(b.dataset.c); draw(sorted()); });
+    out.querySelectorAll('.gchips .chip').forEach(b => b.onclick = () => { chip = Number(b.dataset.c); armed = false; draw(sorted()); });
+    const ab = $('addall');
+    if (ab) ab.onclick = async () => {
+      const api = window.cuentaAPI;
+      if (!api?.user) return api?.login(T('Entra para guardar cartas en tu colección.'));
+      const todo = pool().filter(i => i.col);
+      if (!armed) { armed = true; ab.textContent = T('Pulsa otra vez para añadir {0} cartas', todo.length); return; }
+      ab.disabled = true; let k = 0;
+      const cards = [];
+      for (const it of todo) { try { cards.push(await it.col()); } catch (e) {} ab.textContent = T('Preparando {0}/{1}…', ++k, todo.length); }
+      const n = await api.addMany(cards, addAll, (a, b) => { ab.textContent = T('Guardando {0}/{1}…', a, b); });
+      ab.textContent = T('✓ {0} cartas añadidas ({1} ya las tenías)', n, cards.length - n);
+    };
   };
   let sortMode = 'num';
   setTimeout(toTop);
-  const pool = () => chip >= 0 && chips?.[chip] ? items.filter(chips[chip].f) : items;
+  function pool(){ return chip >= 0 && chips?.[chip] ? items.filter(chips[chip].f) : items; }
   const sorted = () => sortMode === 'num' ? pool() : [...pool()].sort((a, b) =>
     sortMode === 'hi' ? (b.vmax ?? b.v ?? -1) - (a.vmax ?? a.v ?? -1) : (a.v ?? 1e9) - (b.v ?? 1e9));
   draw(items);
@@ -2018,6 +2033,18 @@ function yugiohView(c, set, scan, group = [], pr = null, loc = {}){
   };
 }
 
+// La carta tal y como la guarda la ficha (mismo nombre, etiqueta y precio), para «Añadir todas a mi colección»
+async function ygoColCard(c, s){
+  const showLang = YLANGS[LANG] ? LANG : null;
+  const names = showLang ? await withTimeout(ygoLocalNames(c.name), 6000) : null;
+  const ch = s.prints?.[0] || null, sp = ch ? printPrice(ch) : null;
+  let se = ch?.e || null;
+  if (se && isGMR(s) && sp && (se / sp > 3 || se / sp < 0.2)) se = null;
+  const img = await withTimeout(ygoRealImg(c, s.set_code, s.set_rarity, false, isOF(s)), 6000);
+  return { game: 'yugioh', name: (showLang && names?.[showLang]) || c.name, label: ygoLabelOf(s), rarity: s.set_rarity, set: s.set_name,
+    img: img || c.card_images?.[0]?.image_url || '', q: s.set_code, value: se || sp || null, priceHtml: se ? eur(se) : sp ? usd(sp) : '',
+    ...(isOF(s) ? { of: true } : {}) };
+}
 async function openYugiohSet(name, only = ''){
   loading(T('Cargando la expansión…'));
   const r = await getJSON(`${YGO}/cardinfo.php?cardset=${encodeURIComponent(name)}`);
@@ -2035,6 +2062,7 @@ async function openYugiohSet(name, only = ''){
       items.push({
     img: c.card_images?.[0]?.image_url_small, title: c.name, sub: `${s.set_code} · ${isGMR(s) ? '🏆 ' : isStR(s) ? '✨ ' : ''}${s.set_rarity}${s.variant ? ' · ' + (isStamp(s) ? '🏅 ' : isOF(s) ? '🖼️ ' : '') + ofText(s.variant) : ''}${s.ofx ? ' · 🖼️ Overframe' : ''}`,
     tags: tileTags(isOF(s), isGMR(s), isStR(s), isStamp(s)), st: isStamp(s), of: isOF(s),
+    col: () => ygoColCard(c, s),
     real: () => ygoRealImg(c, s.set_code, s.set_rarity, true, isOF(s)),
     price: sh ? sh.t : v ? '≈ ' + usd(v) : '', v, code: s.set_code,
     open: () => openYugioh(c, s.set_code.toUpperCase(), s.set_rarity, null, s.variant) });
@@ -2064,7 +2092,8 @@ async function openYugiohSet(name, only = ''){
   const chips = [];
   if (items.some(i => i.st)) chips.push({ t: `🏅 ${T('Solo con sello')}`, f: i => i.st }, { t: T('Sin sello'), f: i => !i.st });
   if (items.some(i => i.of)) chips.push({ t: '🖼️ ' + T('Solo Overframe'), f: i => i.of });
-  renderGrid(`${esc(name)} · ${T('{0} cartas', items.length)}`, items, { sort: true, chips });
+  const tag = (items[0]?.code || '').split('-')[0];
+  renderGrid(`${esc(name)} · ${T('{0} cartas', items.length)}`, items, { sort: true, chips, addAll: tag });
 }
 
 // =====================================================================
@@ -3907,6 +3936,19 @@ window.cuentaAPI = {
   logout: () => signOut(auth),
   editName: () => { if (!user) return openLogin(''); editName(); },
   open: i => openItem(items.get(i.__id) || i),
+  // añade varias cartas (qty 1) sin tocar las que ya tienes; las nuevas llevan la lista «tag»
+  addMany: async (cards, tag, prog) => {
+    if (!user) { openLogin(T('Entra para guardar cartas en tu colección.')); return 0; }
+    let n = 0, k = 0;
+    for (const c0 of cards) {
+      const { priceHtml, ...c } = c0; const price = plain(priceHtml || ''); Object.assign(c, { price, cur: curOf(price) });
+      const old = items.get(idOf(c));
+      prog?.(++k, cards.length);
+      if (old?.qty > 0) continue;
+      try { await save(c, { qty: 1, ...(tag ? { lists: [...new Set([...(old ? listsOf(old) : []), tag])] } : {}) }); n++; } catch (e) { console.warn(e); }
+    }
+    return n;
+  },
 };
 
 </script>
