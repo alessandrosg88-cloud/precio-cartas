@@ -119,6 +119,8 @@ function css(){
 window.showDecks = async function(tab){
   if (tab) state.tab = tab;
   css();
+  // dentro de «Reglas» (vista Perfil): si se abre desde otra pantalla, se cambia a esa vista
+  if (typeof setView === 'function' && typeof view !== 'undefined' && view !== 'me') { try { sub = 'guide'; } catch (e) {} setView('me'); }
   redraw = () => showDecks();
   const api = window.cuentaAPI;
   const tabs = `<div class="mz-tabs chips">
