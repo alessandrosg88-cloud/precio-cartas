@@ -184,7 +184,8 @@ async function suggestPage(page, col){
   const products = Object.values(groups).map(g => { const d = newDeck(`${g.set} (${g.key})`);
       for (const [id, n] of Object.entries(g.ids)) put(d, Number(id), n, own);
       return { g, d, nM: count(d.main), nE: count(d.extra) }; })
-    .filter(x => x.nM >= 20).sort((a, b) => b.nM - a.nM).slice(0, 8);
+    // solo mazos (barajas de estructura, Legendary Decks…), no sobres ni colecciones
+    .filter(x => x.nM >= 20 && (/-/.test(x.g.key) || /deck|structure|starter|baraja/i.test(x.g.set))).sort((a, b) => b.nM - a.nM).slice(0, 8);
 
   // 2) Por arquetipo: tus cartas del arquetipo + las que lo nombran + cartas genéricas buenas que tengas
   const arch = {};
@@ -196,7 +197,7 @@ async function suggestPage(page, col){
     const support = ownIds.filter(id => card(id)?.archetype !== a && String(card(id)?.desc || '').includes(`"${a}`));
     for (const id of [...core, ...support]) put(d, id, 3, own);
     const coreN = count(d.main) + count(d.extra);
-    for (const id of staples) { if (count(d.main) >= 40) break; put(d, id, 3, own); }
+    for (const id of staples) { if (count(d.main) >= 40) break; put(d, id, Math.min(3, 40 - count(d.main)), own); }
     return { a, d, coreN, nM: count(d.main), nE: count(d.extra), ready: count(d.main) >= 40 };
   }).sort((x, y) => (y.ready - x.ready) || (y.coreN - x.coreN));
 
@@ -226,7 +227,7 @@ async function suggestPage(page, col){
     ${archDecks.length ? `<div class="mz-decks">${archDecks.map(x => { sugg.push(x.d);
       return deckCard(x.a, `${T('{0} cartas del arquetipo', x.coreN)} · Main ${x.nM} · Extra ${x.nE}`, x.d,
         `<small>${x.ready ? '✅ ' + T('¡Puedes montarlo ya!') : '⚠️ ' + T('Te faltan {0} cartas para llegar a 40', 40 - x.nM)}</small><div class="mz-bar"><i style="width:${Math.min(100, x.nM / 40 * 100)}%"></i></div>`,
-        `<button class="gbtn" data-sg="${sugg.length - 1}">🧱 ${T('Abrir en el constructor')}</button>`); }).join('')}</div>`
+        `<button class="gbtn" data-sg="${sugg.length - 1}">🧱 ${T('Abrir en el constructor')}</button><button class="gbtn soft" data-miss="${esc(x.a)}">🛒 ${T('Qué cartas me faltan')}</button>`); }).join('')}</div>`
       : `<p class="note">${T('No tienes suficientes cartas de ningún arquetipo (mínimo 5).')}</p>`}
     ${near.length ? `<h3>🏆 ${T('Mazos de torneo más parecidos a tu colección')}</h3>
       <div class="mz-decks">${near.map((n, k) => deckCard(n.x.n, `${n.x.c === 'torneo' ? '🏆 ' : '📈 '}${esc([n.x.pl, n.x.t].filter(Boolean).join(' · ') || n.x.who)}`, { main: { [n.x.cv || n.x.m[0]]: 1 }, extra: {} },
@@ -234,6 +235,36 @@ async function suggestPage(page, col){
         `<button class="gbtn soft" data-near="${k}">👀 ${T('Ver mazo')}</button>`)).join('')}</div>` : ''}`);
   out.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { state.deck = structuredClone(sugg[Number(b.dataset.sg)]); state.q = ''; showDecks('build'); });
   out.querySelectorAll('[data-near]').forEach(b => b.onclick = () => { state.tab = 'search'; openDeck(near[Number(b.dataset.near)].x, col, page); });
+  out.querySelectorAll('[data-miss]').forEach(b => b.onclick = () => archMissing(b.dataset.miss, own, freq, page));
+}
+
+// Cartas de un arquetipo: las que tienes y las que te faltan (con precio y cuánto se usan en torneos)
+async function archMissing(a, own, freq, page){
+  page(`<p class="note">${T('Buscando las cartas de {0}…', esc(a))}</p>`);
+  const r = await getJSON(`${YGOAPI}/cardinfo.php?archetype=${encodeURIComponent(a)}`).catch(() => null);
+  const cards = (r?.data || []).filter(c => !/token|skill/i.test(c.type));
+  // también las que nombran al arquetipo (apoyo), si se usan en torneos
+  const sup = await getJSON(`${YGOAPI}/cardinfo.php?fname=${encodeURIComponent(a)}`).catch(() => null);
+  for (const c of sup?.data || []) if (!cards.some(x => x.id === c.id) && !/token|skill/i.test(c.type)) cards.push(c);
+  for (const c of cards) info[c.id] ||= c;
+  const price = c => Number(c.card_prices?.[0]?.cardmarket_price) || 0;
+  const have = cards.filter(c => own[c.id]?.qty), miss = cards.filter(c => !own[c.id]?.qty && limitOf(c) > 0)
+    .sort((x, y) => (freq[y.id] || 0) - (freq[x.id] || 0) || price(x) - price(y));
+  const row = (c, n) => `<div class="mz-row${n ? '' : ' miss'}"><img src="${img(c.id)}" alt="" loading="lazy"><span class="nm">${esc(own[c.id]?.name || c.name)}<small>${T(KIND[kindOfCard(c)])}${n ? ' · ' + T('tienes {0}', n) : ''}${freq[c.id] ? ' · ' + T('en {0} mazos de torneo', freq[c.id]) : ''}${banTxt(c) ? ' · ' + T(banTxt(c)) : ''}</small></span>
+    <span class="ct" style="min-width:64px">${price(c) ? fmtE(price(c)) : ''}</span>${n ? '' : `<button data-buy="${c.id}" title="${T('Ver precio')}">🔎</button>`}</div>`;
+  const top = miss.slice(0, 15), cost = top.reduce((s, c) => s + price(c), 0);
+  page(`<button class="link" id="mzback">← ${T('Volver a «¿Qué mazo puedo hacer?»')}</button>
+    <h3 style="margin:8px 0 2px">🧬 ${esc(a)}</h3>
+    <p class="note">${T('Tienes {0} de las {1} cartas de {2}. Las que faltan están ordenadas por lo que más se usan en torneos.', have.length, cards.length, esc(a))}</p>
+    ${top.length ? `<div class="mz-warn">🛒 ${T('Las {0} más importantes que te faltan costarían unos {1} (una de cada, la edición más barata en Cardmarket).', top.length, fmtE(cost))}</div>` : `<div class="mz-ok">✅ ${T('¡Tienes todas las cartas de este arquetipo!')}</div>`}
+    <div class="mz-grid">
+      <div class="mz-box"><h3>🛒 ${T('Te faltan')} (${miss.length})</h3><div class="mz-list">${miss.map(c => row(c, 0)).join('') || `<p class="note">${T('Ninguna')}</p>`}</div></div>
+      <div class="mz-box"><h3>📚 ${T('Ya las tienes')} (${have.length})</h3><div class="mz-list">${have.map(c => row(c, own[c.id].qty)).join('')}</div></div>
+    </div>`);
+  document.getElementById('mzback').onclick = () => showDecks('suggest');
+  out.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const c = info[b.dataset.buy]; if (!c) return;
+    if (typeof game !== 'undefined' && game !== 'yugioh') document.querySelector('.tab[data-game="yugioh"]')?.click();
+    $('q').value = c.name; if (typeof setView === 'function') setView('search'); search(); });
 }
 
 // ---------- Constructor ----------
