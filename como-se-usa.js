@@ -234,7 +234,7 @@ function showGuide(key){
   redraw = () => showGuide(key);
   out.innerHTML = `${backBtn()}<div class="gpage">
     <h2>${T('📖 Cómo se juega a {0}', esc(GAMES[key].label))}</h2>
-    ${key === 'yugioh' && window.showDecks ? `<div class="chips mz-tabs" style="margin:0 0 14px"><button class="chip" data-mz="build">🧱 ${T('Crear mazo con mi colección')}</button><button class="chip" data-mz="mine">📂 ${T('Mis mazos')}</button><button class="chip" data-mz="search">🔎 ${T('Buscar mazos')}</button></div>` : ''}
+    ${key === 'yugioh' && window.showDecks ? `<div class="chips mz-tabs" style="margin:0 0 14px"><button class="chip" data-mz="suggest">✨ ${T('¿Qué mazo puedo hacer?')}</button><button class="chip" data-mz="build">🧱 ${T('Crear mazo con mi colección')}</button><button class="chip" data-mz="mine">📂 ${T('Mis mazos')}</button><button class="chip" data-mz="search">🔎 ${T('Buscar mazos')}</button></div>` : ''}
     ${g.map(([ico, t, txt]) => `<div class="gstep"><div class="gico">${ico}</div><div><h3>${T(t)}</h3><p>${T(txt)}</p></div></div>`).join('')}
     <p class="note">${T('Es un resumen para empezar. Cada carta puede cambiar las reglas: lo que dice la carta manda.')}</p>
   </div>`;

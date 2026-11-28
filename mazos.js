@@ -75,7 +75,7 @@ const newDeck = (name = T('Mi mazo')) => ({ id: Date.now(), name, main: {}, extr
 const count = sec => Object.values(sec).reduce((a, b) => a + b, 0);
 const usedOf = (d, id) => (d.main[id] || 0) + (d.extra[id] || 0) + (d.side[id] || 0);
 
-let state = { tab: 'build', deck: null, q: '', f: 'all', sq: '', sf: 'all', sort: 'own' };
+let state = { tab: 'suggest', deck: null, q: '', f: 'all', sq: '', sf: 'all', sort: 'own' };
 
 function css(){
   if (document.getElementById('mz-css')) return;
@@ -124,6 +124,7 @@ window.showDecks = async function(tab){
   redraw = () => showDecks();
   const api = window.cuentaAPI;
   const tabs = `<div class="mz-tabs chips">
+      <button class="chip${state.tab === 'suggest' ? ' on' : ''}" data-t="suggest">✨ ${T('¿Qué mazo puedo hacer?')}</button>
       <button class="chip${state.tab === 'build' ? ' on' : ''}" data-t="build">🧱 ${T('Crear mazo con mi colección')}</button>
       <button class="chip${state.tab === 'mine' ? ' on' : ''}" data-t="mine">📂 ${T('Mis mazos')} (${decks().length})</button>
       <button class="chip${state.tab === 'search' ? ' on' : ''}" data-t="search">🔎 ${T('Buscar mazos')}</button>
@@ -139,9 +140,101 @@ window.showDecks = async function(tab){
     const b = document.getElementById('mzlogin'); if (b) b.onclick = () => api?.login?.(''); return; }
   page(`<p class="note">${T('Cargando tus cartas…')}</p>`);
   const col = await myCards();
+  if (state.tab === 'suggest') return suggestPage(page, col);
   if (state.tab !== 'build') return;
   buildPage(page, col);
 };
+
+// =====================================================================
+//  ¿Qué mazo puedo hacer? — la página mira tu colección y propone mazos
+// =====================================================================
+const loadDeckData = async () => deckData ||= await getJSON('data/decks.json?v=' + new Date().toISOString().slice(0, 10)).catch(() => null);
+// pone una carta en el mazo respetando las copias que tienes y la lista de prohibidas
+function put(d, id, n, own){
+  const c = info[id]; const max = Math.min(own[id]?.qty || 0, limitOf(c)) - usedOf(d, id);
+  const k = Math.max(0, Math.min(n, max)); if (!k) return 0;
+  const sec = isExtra(c) ? d.extra : d.main;
+  if (sec === d.extra && count(d.extra) + k > 15) return 0;
+  if (sec === d.main && count(d.main) + k > 60) return 0;
+  sec[id] = (sec[id] || 0) + k; return k;
+}
+function deckValue(d, own){ let v = 0; for (const sec of [d.main, d.extra, d.side]) for (const [id, n] of Object.entries(sec)) v += (own[id]?.value || 0) * n; return v; }
+
+async function suggestPage(page, col){
+  const own = col.own;
+  if (!Object.keys(own).length) return page(`<div class="msg">${T('Tu colección no tiene cartas de Yu-Gi-Oh! todavía.')}</div>`);
+  page(`<p class="note">${T('Mirando tu colección…')}</p>`);
+  const dd = await loadDeckData();
+  if (state.tab !== 'suggest') return;
+  // cuántos mazos de torneo usan cada carta (para saber qué cartas genéricas son buenas)
+  const freq = {};
+  for (const x of dd?.decks || []) for (const id of new Set([...x.m, ...x.e])) freq[id] = (freq[id] || 0) + 1;
+  const ownIds = Object.keys(own).map(Number);
+  const card = id => info[id];
+
+  // 1) Mazos de productos que tienes completos (barajas de estructura, Legendary Decks…)
+  const groups = {};
+  for (const o of Object.values(own)) for (const i of o.items) {
+    const code = String(i.label || '').split(' · ')[0];
+    const m = code.match(/^([A-Z0-9]+)-[A-Z]{0,2}([A-Z]?)\d+$/); if (!m) continue;
+    const key = m[1] + (m[2] ? '-' + m[2] : '');
+    const g = groups[key] ||= { key, set: i.set || m[1], ids: {} };
+    g.ids[o.id] = Math.max(g.ids[o.id] || 0, i.qty);
+  }
+  const products = Object.values(groups).map(g => { const d = newDeck(`${g.set} (${g.key})`);
+      for (const [id, n] of Object.entries(g.ids)) put(d, Number(id), n, own);
+      return { g, d, nM: count(d.main), nE: count(d.extra) }; })
+    .filter(x => x.nM >= 20).sort((a, b) => b.nM - a.nM).slice(0, 8);
+
+  // 2) Por arquetipo: tus cartas del arquetipo + las que lo nombran + cartas genéricas buenas que tengas
+  const arch = {};
+  for (const id of ownIds) { const a = card(id)?.archetype; if (a) arch[a] = (arch[a] || 0) + Math.min(own[id].qty, limitOf(card(id))); }
+  const staples = ownIds.filter(id => !card(id)?.archetype && !isExtra(card(id)) && limitOf(card(id)) > 0).sort((a, b) => (freq[b] || 0) - (freq[a] || 0));
+  const archDecks = Object.entries(arch).filter(([, n]) => n >= 5).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([a, n]) => {
+    const d = newDeck(`${a} (${T('con tus cartas')})`);
+    const core = ownIds.filter(id => card(id)?.archetype === a);
+    const support = ownIds.filter(id => card(id)?.archetype !== a && String(card(id)?.desc || '').includes(`"${a}`));
+    for (const id of [...core, ...support]) put(d, id, 3, own);
+    const coreN = count(d.main) + count(d.extra);
+    for (const id of staples) { if (count(d.main) >= 40) break; put(d, id, 3, own); }
+    return { a, d, coreN, nM: count(d.main), nE: count(d.extra), ready: count(d.main) >= 40 };
+  }).sort((x, y) => (y.ready - x.ready) || (y.coreN - x.coreN));
+
+  // 3) Mazos de torneo más parecidos a tu colección
+  const near = (dd?.decks || []).map(x => { const need = {}; for (const id of [...x.m, ...x.e]) need[id] = (need[id] || 0) + 1;
+      let have = 0, miss = 0; const missIds = [];
+      for (const [id, n] of Object.entries(need)) { const h = Math.min(n, own[id]?.qty || 0); have += h; if (n > h) { miss += n - h; missIds.push([Number(id), n - h]); } }
+      return { x, have, tot: x.m.length + x.e.length, miss, missIds }; })
+    .sort((a, b) => b.have / b.tot - a.have / a.tot).slice(0, 6);
+  await loadInfo(near.flatMap(n => n.missIds.map(m => m[0])));
+  const missCost = n => n.missIds.reduce((s, [id, k]) => s + k * (Number(info[id]?.card_prices?.[0]?.cardmarket_price) || 0), 0);
+  if (state.tab !== 'suggest') return;
+
+  const deckCard = (title, sub, d, extra, btn) => { const cover = Object.keys(d.extra)[0] || Object.keys(d.main)[0];
+    return `<div class="mz-deck">${cover ? `<img src="${img(cover)}" alt="" loading="lazy">` : ''}<span style="flex:1;min-width:0"><b>${esc(title)}</b><small>${sub}</small>${extra || ''}
+      <span class="mz-btns">${btn}</span></span></div>`; };
+  const sugg = [];
+  page(`
+    <p class="note">${T('La página mira las {0} cartas distintas de Yu-Gi-Oh! de tu colección y te propone mazos que puedes montar con ellas.', Object.keys(own).length)}</p>
+    ${products.length ? `<h3>📦 ${T('Mazos que ya tienes completos')}</h3><p class="note">${T('Barajas de estructura y mazos de productos que tienes casi enteros en tu colección.')}</p>
+      <div class="mz-decks">${products.map(p => { sugg.push(p.d); const ok = p.nM >= 40;
+        return deckCard(p.d.name, `Main ${p.nM} · Extra ${p.nE}${deckValue(p.d, own) ? ' · ' + fmtE(deckValue(p.d, own)) : ''}`, p.d,
+          `<small>${ok ? '✅ ' + T('¡Listo para jugar!') : '⚠️ ' + T('Te faltan {0} cartas para llegar a 40', 40 - p.nM)}</small>`,
+          `<button class="gbtn" data-sg="${sugg.length - 1}">🧱 ${T('Abrir en el constructor')}</button>`); }).join('')}</div>` : ''}
+    <h3>🧬 ${T('Mazos por arquetipo con tus cartas')}</h3>
+    <p class="note">${T('Junta tus cartas de cada arquetipo, las que lo apoyan y las cartas genéricas buenas que tienes (las que más se usan en torneos).')}</p>
+    ${archDecks.length ? `<div class="mz-decks">${archDecks.map(x => { sugg.push(x.d);
+      return deckCard(x.a, `${T('{0} cartas del arquetipo', x.coreN)} · Main ${x.nM} · Extra ${x.nE}`, x.d,
+        `<small>${x.ready ? '✅ ' + T('¡Puedes montarlo ya!') : '⚠️ ' + T('Te faltan {0} cartas para llegar a 40', 40 - x.nM)}</small><div class="mz-bar"><i style="width:${Math.min(100, x.nM / 40 * 100)}%"></i></div>`,
+        `<button class="gbtn" data-sg="${sugg.length - 1}">🧱 ${T('Abrir en el constructor')}</button>`); }).join('')}</div>`
+      : `<p class="note">${T('No tienes suficientes cartas de ningún arquetipo (mínimo 5).')}</p>`}
+    ${near.length ? `<h3>🏆 ${T('Mazos de torneo más parecidos a tu colección')}</h3>
+      <div class="mz-decks">${near.map((n, k) => deckCard(n.x.n, `${n.x.c === 'torneo' ? '🏆 ' : '📈 '}${esc([n.x.pl, n.x.t].filter(Boolean).join(' · ') || n.x.who)}`, { main: { [n.x.cv || n.x.m[0]]: 1 }, extra: {} },
+        `<small>${T('Tienes {0} de {1} cartas', n.have, n.tot)} · ${T('te faltan {0}', n.miss)}${missCost(n) ? ' (~' + fmtE(missCost(n)) + ')' : ''}</small><div class="mz-bar"><i style="width:${n.have / n.tot * 100}%"></i></div>`,
+        `<button class="gbtn soft" data-near="${k}">👀 ${T('Ver mazo')}</button>`)).join('')}</div>` : ''}`);
+  out.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { state.deck = structuredClone(sugg[Number(b.dataset.sg)]); state.q = ''; showDecks('build'); });
+  out.querySelectorAll('[data-near]').forEach(b => b.onclick = () => { state.tab = 'search'; openDeck(near[Number(b.dataset.near)].x, col, page); });
+}
 
 // ---------- Constructor ----------
 function buildPage(page, col){
