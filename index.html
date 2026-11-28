@@ -846,7 +846,7 @@ function foldHelp(on){ $('help').classList.toggle('folded', !!on); }
 const FX = { EUR: 1, USD: 0.92, JPY: 0.0061, date: null };
 const USD_EUR = () => FX.USD;
 let CUR = (() => { try { const c = localStorage.getItem('moneda'); return ['EUR', 'USD'].includes(c) ? c : 'orig'; } catch (e) { return 'orig'; } })();
-const fmtMoney = (v, cur, d) => new Intl.NumberFormat(LOCALE(), { style: 'currency', currency: cur, minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+const fmtMoney = (v, cur, d) => new Intl.NumberFormat(LOCALE(), { style: 'currency', currency: cur, currencyDisplay: cur === 'JPY' ? 'narrowSymbol' : 'symbol', minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
 const money = (v, cur, d = 2) => {
   if (v == null || v === '' || Number(v) === 0) return null;
   const orig = fmtMoney(Number(v), cur, d);
@@ -3310,7 +3310,9 @@ function afterRender(v){
   const rowsCmp = [];
   const usedProv = new Set();
   for (const s of secs) {
-    const prov = PROVIDERS.find(p => p[1].test(s.name)) || PROVIDERS.find(p => p[1].test(v.mainLabel || ''));
+    // la tienda: la que dice la sección, si no la de sus filas y, solo para «esta edición», la del precio principal
+    const prov = PROVIDERS.find(p => p[1].test(s.name)) || PROVIDERS.find(p => s.rows.some(r => p[1].test(r[0])))
+      || (!/OCG|general|impresi/i.test(s.name) ? PROVIDERS.find(p => p[1].test(v.mainLabel || '')) : null);
     const pname = prov ? prov[0] : (s.name || T('Fuente'));
     usedProv.add(pname);
     const head = s.rows.find(r => curOf(plain(r[1])));
