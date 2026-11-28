@@ -24,14 +24,14 @@ concurrency:
 jobs:
   actualizar:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - name: Descargar precios
-        run: node scripts/update-data.mjs ${{ github.event_name == 'push' && 'decks' || github.event.inputs.juego }}
+        run: node scripts/update-data.mjs ${{ github.event_name == 'push' && 'push' || github.event.inputs.juego }}
       - name: Guardar cambios
         run: |
           git config user.name "github-actions[bot]"

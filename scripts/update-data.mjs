@@ -18,7 +18,8 @@ const GAMES = {
   yugioh:   { name: 'Yu-Gi-Oh!',          tcg: [2],      cm: 3, sealedOnly: true, prints: true }, // + precio de cada impresión (data/ygo)
   magic:    { name: 'Magic',              tcg: [1],      cm: 1, sealedOnly: true },
 };
-const only = process.argv[2]; // opcional: actualizar solo un juego
+const only = process.argv[2]; // opcional: actualizar solo un juego («push»: solo mazos y precios japoneses, al cambiar este script)
+const want = k => !only || only === k || (only === 'push' && ['decks', 'jp'].includes(k));
 
 const UA = { 'User-Agent': 'precio-cartas (github.com/alessandrosg88-cloud/precio-cartas)' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -498,7 +499,7 @@ async function loadDecks(){
   }
   return out;
 }
-if (!only || only === 'yugioh' || only === 'decks') {
+if (want('decks') || only === 'yugioh') {
   console.log('\n== Mazos de Yu-Gi-Oh! (YGOPRODeck) ==');
   try {
     const decks = await loadDecks();
@@ -508,6 +509,43 @@ if (!only || only === 'yugioh' || only === 'decks') {
     if (decks.length) await writeFile('data/decks.json', JSON.stringify({ updated: new Date().toISOString(), decks }));
     console.log(`   ${decks.length} mazos`);
   } catch (e) { console.log('   ❌ Error en mazos:', e.message); }
+}
+// ---------- Yu-Gi-Oh! japonés: precios en yenes de Yuyu-tei (遊々亭) ----------
+// Tienda japonesa grande con el precio de cada carta del OCG por código y rareza. Su robots.txt permite
+// leer las páginas; vamos despacio (1 página cada ~1,2 s). Mercari no: su web usa una API que su robots.txt prohíbe.
+// data/jp/<prefijo>.json = { updated, c: { "LOCH-JP001": [{ r: "PSE", n: "nombre", y: 34800, s: "4" }] } }
+const YY = 'https://yuyu-tei.jp';
+async function loadYuyutei(){
+  const home = await getText(`${YY}/sell/ygo/s/search?search_word=`);
+  const slugs = [...new Set([...home.matchAll(/\/sell\/ygo\/s\/([a-z0-9]+)["']/gi)].map(m => m[1]).filter(x => x !== 'search'))];
+  console.log(`   Yuyu-tei: ${slugs.length} expansiones`);
+  const byPrefix = {}; let n = 0, fails = 0;
+  const re = /<img[^>]*alt="([A-Z0-9]+-[A-Z]{0,2}[A-Z]?\d+)\s+(\S+)\s+([^"]*)"[^>]*class="card img-fluid"[\s\S]*?<strong[^>]*>\s*([\d,]+)\s*円\s*<\/strong>[\s\S]*?在庫\s*:\s*([^<\s]+)/g;
+  for (const sl of slugs) {
+    await sleep(1200);
+    let h; try { h = await getText(`${YY}/sell/ygo/s/${sl}`); } catch (e) { fails++; continue; }
+    for (const m of h.matchAll(re)) {
+      const code = m[1], pre = code.split('-')[0];
+      const list = ((byPrefix[pre] ||= {})[code] ||= []);
+      const it = { r: m[2], n: decode(m[3]), y: Number(m[4].replace(/,/g, '')), s: m[5] };
+      if (!list.some(x => x.r === it.r && x.n === it.n && x.y === it.y)) { list.push(it); n++; }
+    }
+  }
+  return { byPrefix, n, fails, slugs: slugs.length };
+}
+if (want('jp')) {
+  console.log('\n== Yu-Gi-Oh! japonés (Yuyu-tei) ==');
+  try {
+    const r = await loadYuyutei();
+    if (r.n > 1000) {
+      await rm('data/jp', { recursive: true, force: true });
+      await mkdir('data/jp', { recursive: true });
+      const updated = new Date().toISOString();
+      for (const [pre, c] of Object.entries(r.byPrefix)) await writeFile(`data/jp/${pre.toLowerCase()}.json`, JSON.stringify({ updated, c }));
+      await writeFile('data/jp/index.json', JSON.stringify({ updated, sets: Object.keys(r.byPrefix).length, cards: r.n }));
+    }
+    console.log(`   ${r.n} precios en ${Object.keys(r.byPrefix).length} prefijos (${r.fails} páginas fallidas de ${r.slugs})`);
+  } catch (e) { console.log('   ❌ Error en Yuyu-tei:', e.message); }
 }
 if (!only || only === 'duelmasters') {
   console.log('\n== Duel Masters (Torekakaku) ==');
