@@ -64,7 +64,13 @@ async function myCards(force){
   for (const o of Object.values(own)) { const c = info[o.id]; const mid = c?.id || o.id;
     const m = byMain[mid] ||= { id: mid, qty: 0, name: o.name, value: 0, items: [] };
     m.qty += o.qty; m.items.push(...o.items); if (o.value && (!m.value || o.value < m.value)) m.value = o.value; }
-  colCache = { own: byMain, missing: list.filter(i => !map[codeOf(i)]).length, total: list.length };
+  // la misma carta con otro número (ilustración alternativa, p. ej. Blue-Eyes de LDK2): se busca por su nombre en inglés
+  const byName = {};
+  for (const o of Object.values(byMain)) { const nm = info[o.id]?.name; if (!nm) continue;
+    const b = byName[nm]; if (!b) byName[nm] = o; else if (b !== o) { b.qty += o.qty; b.items.push(...o.items); delete byMain[o.id]; } }
+  const ownP = new Proxy(byMain, { get(t, k){ if (typeof k !== 'string' || k in t) return t[k];
+    const nm = /^\d+$/.test(k) ? info[k]?.name : null; return nm ? byName[nm] : undefined; } });
+  colCache = { own: ownP, missing: list.filter(i => !map[codeOf(i)]).length, total: list.length };
   return colCache;
 }
 
@@ -88,14 +94,16 @@ function css(){
   .mz-box h3{margin:0 0 8px;font-size:15px}
   .mz-tools{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
   .mz-tools input,.mz-tools select{flex:1 1 140px;min-width:0}
-  .mz-list{display:flex;flex-direction:column;gap:4px;max-height:62vh;overflow:auto}
-  .mz-row{display:flex;align-items:center;gap:8px;padding:4px;border-radius:8px}
-  .mz-row:hover{background:var(--accent-soft)}
-  .mz-row img{width:34px;border-radius:4px;flex:none;background:var(--line)}
-  .mz-row .nm{flex:1;min-width:0;font-size:13px;line-height:1.25}
-  .mz-row .nm small{display:block;color:var(--muted);font-size:11.5px}
-  .mz-row .ct{font-weight:800;font-variant-numeric:tabular-nums;min-width:28px;text-align:center}
-  .mz-row button{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;min-width:28px;height:28px;cursor:pointer;font:inherit;font-weight:800}
+  .mz-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px;max-height:70vh;overflow:auto;padding:2px 4px 6px 2px}
+  .mz-dgrid{max-height:none;overflow:visible;margin:4px 0 10px}
+  .mz-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:7px;border:1px solid var(--line);border-radius:12px;background:var(--bg);text-align:center}
+  .mz-row:hover{border-color:var(--accent);background:var(--accent-soft)}
+  .mz-row img{flex:1 1 100%;width:100%;aspect-ratio:59/86;object-fit:cover;border-radius:6px;background:var(--line);box-shadow:0 2px 6px rgba(0,0,0,.18)}
+  .mz-row .nm{flex:1 1 100%;min-width:0;font-size:12.5px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+  .mz-row .nm small{display:block;color:var(--muted);font-size:11px;font-weight:400;margin-top:2px}
+  .mz-row .ct{font-weight:800;font-variant-numeric:tabular-nums;min-width:24px;text-align:center;font-size:14px}
+  .mz-row button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;min-width:32px;height:30px;padding:0 8px;cursor:pointer;font:inherit;font-size:12px;font-weight:800}
+  .mz-row button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
   .mz-row button:disabled{opacity:.35;cursor:default}
   .mz-row.miss .nm{color:var(--bad,#d33)}
   .mz-sec{margin:10px 0 4px;font-weight:800;font-size:13px;display:flex;justify-content:space-between}
@@ -202,6 +210,8 @@ async function suggestPage(page, col){
   }).sort((x, y) => (y.ready - x.ready) || (y.coreN - x.coreN));
 
   // 3) Mazos de torneo más parecidos a tu colección
+  await loadInfo((dd?.decks || []).flatMap(x => [...x.m, ...x.e]));
+  if (state.tab !== 'suggest') return;
   const near = (dd?.decks || []).map(x => { const need = {}; for (const id of [...x.m, ...x.e]) need[id] = (need[id] || 0) + 1;
       let have = 0, miss = 0; const missIds = [];
       for (const [id, n] of Object.entries(need)) { const h = Math.min(n, own[id]?.qty || 0); have += h; if (n > h) { miss += n - h; missIds.push([Number(id), n - h]); } }
@@ -298,10 +308,10 @@ function buildPage(page, col){
       const byK = {};
       for (const [id, c] of Object.entries(sec)) (byK[kindOfCard(info[id])] ||= []).push([Number(id), c]);
       return `<div class="mz-sec"><span>${title}</span><span class="${n < lo || n > hi ? 'bad' : 'ok'}">${n} / ${lo ? lo + '–' : ''}${hi}</span></div>
-        ${n ? Object.entries(byK).map(([k, arr]) => `<div class="note">${T(KIND[k])} · ${arr.reduce((s, x) => s + x[1], 0)}</div>` + arr.sort((a, b) => name(a[0]).localeCompare(name(b[0]))).map(([id, c]) => {
+        ${n ? Object.entries(byK).map(([k, arr]) => `<div class="note">${T(KIND[k])} · ${arr.reduce((s, x) => s + x[1], 0)}</div><div class="mz-list mz-dgrid">` + arr.sort((a, b) => name(a[0]).localeCompare(name(b[0]))).map(([id, c]) => {
           const o = own[id]?.qty || 0;
           return `<div class="mz-row${c > o ? ' miss' : ''}"><img src="${img(id)}" alt="" loading="lazy"><span class="nm">${esc(name(id))}<small>${c > o ? T('te faltan {0}', c - o) : T('tienes {0}', o)}${banTxt(info[id]) ? ' · ' + T(banTxt(info[id])) : ''}</small></span>
-            <button data-a="rm" data-s="${key}" data-id="${id}">−</button><span class="ct">${c}</span><button data-a="add" data-s="${key}" data-id="${id}"${canAdd(id) ? '' : ' disabled'}>+</button></div>`; }).join('')).join('')
+            <button data-a="rm" data-s="${key}" data-id="${id}">−</button><span class="ct">${c}</span><button data-a="add" data-s="${key}" data-id="${id}"${canAdd(id) ? '' : ' disabled'}>+</button></div>`; }).join('') + '</div>').join('')
           : `<p class="note">${T('Vacío')}</p>`}`;
     };
     page(`
@@ -318,8 +328,8 @@ function buildPage(page, col){
             <select id="mzf">${[['all', 'Todas'], ['monstruo', '🟧 Monstruos'], ['magia', '🟩 Mágicas'], ['trampa', '🟪 Trampas'], ['extra', '⬛ Extra']].map(([k, t]) => `<option value="${k}"${state.f === k ? ' selected' : ''}>${T(t)}</option>`).join('')}</select></div>
           <div class="mz-list">${avail.map(o => { const c = info[o.id], u = usedOf(d, o.id), mx = maxOf(o.id);
             return `<div class="mz-row"><img src="${img(o.id)}" alt="" loading="lazy"><span class="nm">${esc(o.name)}<small>${T(KIND[kindOfCard(c)])} · ${T('tienes {0}', o.qty)}${u ? ' · ' + T('en el mazo {0}', u) : ''}${banTxt(c) ? ' · ' + T(banTxt(c)) : ''}</small></span>
-              <button data-a="add" data-s="${isExtra(c) ? 'extra' : 'main'}" data-id="${o.id}"${u < mx ? '' : ' disabled'} title="${T(isExtra(c) ? 'Añadir al Extra' : 'Añadir al Main')}">+</button>
-              <button data-a="add" data-s="side" data-id="${o.id}"${u < mx ? '' : ' disabled'} title="${T('Añadir al Side')}">S</button></div>`; }).join('') || `<p class="note">${T('No hay cartas que coincidan.')}</p>`}</div></div>
+              <button data-a="add" data-s="${isExtra(c) ? 'extra' : 'main'}" data-id="${o.id}"${u < mx ? '' : ' disabled'} title="${T(isExtra(c) ? 'Añadir al Extra' : 'Añadir al Main')}">+ ${isExtra(c) ? 'Extra' : 'Main'}</button>
+              <button data-a="add" data-s="side" data-id="${o.id}"${u < mx ? '' : ' disabled'} title="${T('Añadir al Side')}">+ Side</button></div>`; }).join('') || `<p class="note">${T('No hay cartas que coincidan.')}</p>`}</div></div>
         <div class="mz-box"><h3>🃏 ${esc(d.name)} ${value ? `<small class="note">· ${T('valor de tus cartas')}: ${fmtE(value)}</small>` : ''}</h3>
           ${secHTML('main', 'Main Deck', 40, 60)}${secHTML('extra', 'Extra Deck', 0, 15)}${secHTML('side', 'Side Deck', 0, 15)}</div>
       </div>`);
@@ -374,6 +384,8 @@ async function searchPage(page){
   if (!deckData?.decks?.length) return page(`<div class="msg">${T('Todavía no hay mazos descargados. Se actualizan cada día.')}</div>`);
   const col = window.cuentaAPI?.user ? await myCards().catch(() => null) : null;
   const all = deckData.decks;
+  if (col) await loadInfo(all.flatMap(x => [...x.m, ...x.e]));
+  if (state.tab !== 'search') return;
   const pct = d => { if (!col) return null; const tot = [...d.m, ...d.e]; if (!tot.length) return 0;
     const need = {}; for (const id of tot) need[id] = (need[id] || 0) + 1;
     let have = 0; for (const [id, n] of Object.entries(need)) have += Math.min(n, col.own[id]?.qty || col.own[info[id]?.id]?.qty || 0);
@@ -409,11 +421,11 @@ async function openDeck(d, col, page){
   const group = arr => { const g = {}; for (const id of arr) g[id] = (g[id] || 0) + 1; return Object.entries(g).map(([id, n]) => [Number(id), n]); };
   let missN = 0, missE = 0;
   const sec = (t, arr) => { const g = group(arr);
-    return `<div class="mz-sec"><span>${t}</span><span>${arr.length}</span></div>` + g.sort((a, b) => kindOfCard(info[a[0]]).localeCompare(kindOfCard(info[b[0]])) || (info[a[0]]?.name || '').localeCompare(info[b[0]]?.name || '')).map(([id, n]) => {
+    return `<div class="mz-sec"><span>${t}</span><span>${arr.length}</span></div><div class="mz-list mz-dgrid">` + g.sort((a, b) => kindOfCard(info[a[0]]).localeCompare(kindOfCard(info[b[0]])) || (info[a[0]]?.name || '').localeCompare(info[b[0]]?.name || '')).map(([id, n]) => {
       const o = col ? own(id) : null, falta = o == null ? 0 : Math.max(0, n - o), c = info[id];
       const pe = Number(c?.card_prices?.[0]?.cardmarket_price) || 0;
       if (falta) { missN += falta; missE += falta * pe; }
-      return `<div class="mz-row${falta ? ' miss' : ''}"><img src="${img(id)}" alt="" loading="lazy"><span class="nm">${esc(c?.name || '#' + id)}<small>${T(KIND[kindOfCard(c)])}${o != null ? ' · ' + (falta ? T('te faltan {0}', falta) : T('la tienes')) : ''}${pe ? ' · ' + T('desde') + ' ' + fmtE(pe) : ''}${banTxt(c) ? ' · ' + T(banTxt(c)) : ''}</small></span><span class="ct">${n}×</span></div>`; }).join('');
+      return `<div class="mz-row${falta ? ' miss' : ''}"><img src="${img(id)}" alt="" loading="lazy"><span class="nm">${esc(c?.name || '#' + id)}<small>${T(KIND[kindOfCard(c)])}${o != null ? ' · ' + (falta ? T('te faltan {0}', falta) : T('la tienes')) : ''}${pe ? ' · ' + T('desde') + ' ' + fmtE(pe) : ''}${banTxt(c) ? ' · ' + T(banTxt(c)) : ''}</small></span><span class="ct">${n}×</span></div>`; }).join('') + '</div>';
   };
   const body = sec('Main Deck', d.m) + sec('Extra Deck', d.e) + (d.s.length ? sec('Side Deck', d.s) : '');
   page(`<button class="link" id="mzback">← ${T('Volver a los mazos')}</button>
