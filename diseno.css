@@ -1,0 +1,152 @@
+/* =====================================================================
+   Diseño Precio Cartas — capa de estilo (vista previa)
+   Principios: minimalismo y aire (Apple) · información de precios clara (PriceCharting)
+   · progreso e interacción con vida (Duolingo) · con la identidad violeta y oro de la marca.
+   Texto: Instrument Sans · Cifras grandes: Bricolage Grotesque.
+   ===================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600;700&display=swap');
+
+:root{
+  --bg:#f7f6fa; --card:#ffffff; --text:#1d1b26; --muted:#77738a; --line:#ebe9f1;
+  --accent:#5b3fd6; --accent-2:#5b3fd6; --accent-soft:#efecfb; --accent-edge:#4128b0;
+  --gold:#c4922a; --gold-soft:#fbf3e2; --good:#1f9d6a; --bad:#d64545; --warn:#a8741a;
+  --shadow:0 1px 2px rgba(29,27,38,.04),0 8px 24px -12px rgba(29,27,38,.12);
+  --lift:0 2px 4px rgba(29,27,38,.06),0 18px 36px -16px rgba(29,27,38,.28);
+  --grad:var(--accent);
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --fb:"Instrument Sans",-apple-system,system-ui,sans-serif;
+  --fd:"Bricolage Grotesque",var(--fb);
+}
+html[data-theme="dark"]{
+  --bg:#111016; --card:#1a1921; --text:#f1f0f5; --muted:#9a96aa; --line:#26242f;
+  --accent:#8c78ff; --accent-2:#8c78ff; --accent-soft:#221e36; --accent-edge:#5f4bd1;
+  --gold:#e0b558; --gold-soft:#2a2316; --good:#3cc58b; --bad:#f07070; --warn:#e2b85a;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 26px -14px rgba(0,0,0,.6); --lift:0 18px 36px -16px rgba(0,0,0,.7); --grad:var(--accent);
+}
+@media (prefers-color-scheme: dark){ html:not([data-theme="light"]){
+  --bg:#111016; --card:#1a1921; --text:#f1f0f5; --muted:#9a96aa; --line:#26242f;
+  --accent:#8c78ff; --accent-2:#8c78ff; --accent-soft:#221e36; --accent-edge:#5f4bd1;
+  --gold:#e0b558; --gold-soft:#2a2316; --good:#3cc58b; --bad:#f07070; --warn:#e2b85a;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 26px -14px rgba(0,0,0,.6); --lift:0 18px 36px -16px rgba(0,0,0,.7); --grad:var(--accent);
+}}
+
+/* ---------- Tipografía ---------- */
+body{font-family:var(--fb)!important;font-size:15px;line-height:1.55;letter-spacing:-.003em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3,.name,.bar h2,.gpage h2{font-family:var(--fb);font-weight:650;letter-spacing:-.022em}
+h2{font-size:24px;line-height:1.2} h3{font-size:17px;line-height:1.3}
+.hval > b,.big .val,.hgreet h2,.kpi b{font-family:var(--fd);font-weight:700;letter-spacing:-.03em}
+.big .val,.hval > b,.kpi b,.top5 b,.tp,.p,.mvp b,.ct,td:last-child{font-variant-numeric:tabular-nums lining-nums}
+
+/* ---------- Movimiento: suave y natural ---------- */
+button,a,.chip,.tile,.item,.vs,.mz-row,.top5 button,input{transition:background-color .25s var(--ease),border-color .25s var(--ease),color .25s var(--ease),box-shadow .25s var(--ease),transform .25s var(--ease)!important}
+@keyframes pcIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#out > *, #gx{animation:pcIn .35s var(--ease) both}
+@keyframes pcFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.pbar i,.xpbar i,.mz-bar i{transform-origin:left;animation:pcFill .8s var(--ease) both}
+@media (prefers-reduced-motion: reduce){ *{animation:none!important;transition:none!important} }
+
+/* ---------- Aire: sin cajas en las secciones ---------- */
+.gxsec,.hval,.help,.prof,.menu-list,.mset,.mz-box,.gpage{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+.gxsec{padding:0!important;margin:0 0 44px!important}
+.gxsec h3,.gpage h3,.mz-box h3{font-size:19px;font-weight:650;margin:0 0 16px;padding:0;border:0}
+.gxsec h3 small,.gpage h3 small{font-weight:500;color:var(--muted);font-size:13px}
+.gpage{padding:8px 0!important} .gpage > h2{font-size:32px;margin:6px 0 22px}
+.hmore,.link{color:var(--accent)!important;font-weight:600!important;text-decoration:none!important}
+.hmore:hover,.link:hover{text-decoration:underline!important;text-underline-offset:3px}
+
+/* ---------- Inicio ---------- */
+.hgreet{margin:28px 0 28px!important;align-items:flex-end}
+.hgreet small{font-weight:500;font-size:15px;color:var(--muted)}
+.hgreet h2{font-size:44px!important;line-height:1.05}
+.hval{padding:0!important;margin:0 0 8px!important}
+.hval::before,.hval::after{display:none!important}
+.hval > b{font-size:clamp(34px,4vw,50px)!important;white-space:nowrap;line-height:1.05;color:var(--text)}
+.hlv{background:var(--gold-soft)!important;color:var(--warn)!important;border-radius:999px!important;font-weight:700}
+.gxh{background:var(--accent)!important;color:#fff!important;border-radius:24px!important;box-shadow:0 5px 0 var(--accent-edge)!important;border:0!important}
+.gxh::before,.gxh::after{opacity:.18}
+.gxh:active{transform:translateY(5px)!important;box-shadow:0 0 0 var(--accent-edge)!important}
+.xpbar{height:10px!important;border-radius:99px!important;background:rgba(255,255,255,.25)!important;overflow:hidden}
+.xpbar i{background:#ffd35c!important;border-radius:99px!important}
+.mis{border-top:0!important;padding:12px 0!important}
+.mi-ico{border-radius:14px!important}
+.pbar{height:10px!important;border-radius:99px!important;background:var(--line)!important;overflow:hidden}
+.pbar i{background:var(--good)!important;border-radius:99px!important}
+.mi-x{border-radius:999px!important}
+.hmedals{gap:8px!important;align-items:center!important;grid-auto-rows:auto!important}
+.hmedal{height:auto!important;align-self:center!important;border-radius:999px!important}
+.quick button{background:var(--card);box-shadow:none;border:1px solid var(--line);border-radius:16px}
+.hsearch{box-shadow:none!important;border:1px solid var(--line)!important;border-radius:14px!important;background:var(--card)}
+
+/* ---------- Cartas protagonistas ---------- */
+.top5{gap:18px!important;padding:4px 2px 14px!important}
+.top5 button{width:132px!important;background:transparent!important;border:0!important;border-radius:0!important;padding:0!important}
+.top5 img,.top5 .noimg{border-radius:5%/3.6%!important;box-shadow:var(--shadow)}
+.top5 img{transition:transform .3s var(--ease),box-shadow .3s var(--ease)}
+.top5 button:hover img{transform:translateY(-4px);box-shadow:var(--lift)}
+.top5 .nm2{margin-top:8px;font-size:13px;color:var(--muted)}
+.top5 b{color:var(--text)!important;font-size:15px;font-weight:650}
+.top5 .rk{background:var(--text);color:var(--bg);border-radius:8px;top:6px;left:6px}
+.list{gap:22px!important}
+.list .item{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important}
+.list .item img{border-radius:5%/3.6%;box-shadow:var(--shadow);transition:transform .3s var(--ease),box-shadow .3s var(--ease)}
+.list .item:hover{transform:none!important} .list .item:hover img{transform:translateY(-4px);box-shadow:var(--lift)}
+.list .item .p{color:var(--text)!important;font-weight:650}
+.mvr{padding:12px 0!important;border-top:1px solid var(--line)!important}
+.mvr img{border-radius:5%/3.6%}
+
+/* ---------- Botones (canto que se hunde al pulsar) ---------- */
+.gbtn,button.go,.links .main{background:var(--accent)!important;color:#fff!important;border:0!important;border-radius:14px!important;font-weight:650!important;box-shadow:0 4px 0 var(--accent-edge)!important;transform:translateY(0)}
+.gbtn:hover,button.go:hover,.links .main:hover{filter:brightness(1.06)}
+.gbtn:active,button.go:active,.links .main:active{transform:translateY(4px)!important;box-shadow:0 0 0 var(--accent-edge)!important}
+.gbtn.soft{background:var(--card)!important;color:var(--text)!important;border:1.5px solid var(--line)!important;box-shadow:0 3px 0 var(--line)!important}
+.gbtn.soft:active{transform:translateY(3px)!important;box-shadow:0 0 0 var(--line)!important}
+.gbtn.soft.on{background:var(--gold)!important;color:#fff!important;border-color:var(--gold)!important;box-shadow:0 3px 0 #8f6a1c!important}
+.gbtn:focus-visible,button:focus-visible,.chip:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px}
+.chip{border-radius:999px!important;border:1.5px solid var(--line);background:var(--card);font-weight:600;padding:6px 13px}
+.chip:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
+.chip.on{background:var(--accent-soft)!important;color:var(--accent)!important;border-color:var(--accent)!important}
+.rar{border-radius:999px;background:var(--gold-soft)!important;color:var(--warn)!important;font-weight:600}
+
+/* ---------- Menú sencillo ---------- */
+.appbar{background:color-mix(in srgb,var(--bg) 85%,transparent)!important;border-bottom:1px solid var(--line)}
+.appbar input,#q{border:1px solid var(--line)!important;border-radius:12px!important;background:var(--card);box-shadow:none!important}
+.appbar input:focus,#q:focus{border-color:var(--accent)!important;box-shadow:0 0 0 4px var(--accent-soft)!important}
+.tbtn,.appbar .lsel,.appbar .cur button{box-shadow:none!important;border-color:var(--line)!important;background:var(--card)!important}
+.tabbar button .i{transition:filter .25s var(--ease),opacity .25s var(--ease)}
+@media (min-width:1000px){
+  .tabbar{background:var(--bg)!important;border-right:1px solid var(--line)!important}
+  .tabbar button{border-radius:12px!important;padding:10px 12px!important;font-weight:500!important;color:var(--muted)!important}
+  .tabbar button .i{filter:grayscale(1);opacity:.55!important}
+  .tabbar button:hover{background:var(--card)!important;color:var(--text)!important}
+  .tabbar button.on{background:var(--card)!important;color:var(--text)!important;font-weight:650!important;box-shadow:var(--shadow)!important}
+  .tabbar button.on .i{filter:none;opacity:1!important}
+  #gx{gap:28px 40px!important}
+  .hgreet h2{font-size:48px!important}
+}
+
+/* ---------- Ficha: imagen protagonista, precios ordenados ---------- */
+.result{background:transparent!important;border:0!important;box-shadow:none!important;padding:8px 0!important;gap:44px!important}
+.pic img{border-radius:4.5%/3.3%!important;box-shadow:0 30px 60px -28px rgba(29,27,38,.45),0 4px 10px -4px rgba(29,27,38,.15)}
+.name{font-size:32px!important;line-height:1.12}
+.fchips{gap:4px 14px!important}.fchip{background:transparent!important;border:0!important;padding:0!important;color:var(--muted)!important;font-weight:500!important;font-size:13px!important}
+.big{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:20px!important;padding:20px 22px!important;box-shadow:none!important}
+.big .lbl{color:var(--muted);font-weight:500}
+.big .val{font-size:48px!important;color:var(--text)!important}
+table{border-collapse:separate;border-spacing:0}
+table td{padding:11px 4px!important;border:0!important;border-bottom:1px solid var(--line)!important}
+td:last-child{font-weight:650;text-align:right}
+td.sec{background:transparent!important;color:var(--muted)!important;font-size:12.5px!important;font-weight:600!important;text-transform:none!important;letter-spacing:0!important;padding-top:22px!important;border-bottom:0!important}
+.vs{border:1.5px solid var(--line)!important;border-radius:16px!important;background:var(--card)!important;box-shadow:0 3px 0 var(--line)!important}
+.vs:active{transform:translateY(3px);box-shadow:0 0 0 var(--line)!important}
+.vs.on{border-color:var(--accent)!important;background:var(--accent-soft)!important;box-shadow:0 3px 0 var(--accent-edge)!important}
+.vs i{color:var(--text)!important;font-weight:700!important}
+.tile{border-radius:14px!important;background:var(--card)!important}
+.tile.on{border-color:var(--accent)!important;background:var(--accent-soft)!important}
+
+/* ---------- Mazos ---------- */
+.mz-deck{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:20px!important;box-shadow:none!important;padding:16px!important}
+.mz-deck:hover{box-shadow:var(--lift)!important;transform:translateY(-2px)}
+.mz-strip img{border-radius:5%/3.6%!important}
+.mz-row{background:transparent!important;border:0!important}
+.mz-row img{border-radius:5%/3.6%!important;box-shadow:var(--shadow)}
+.mz-bar{height:8px!important;border-radius:99px}.mz-bar i{background:var(--good)!important;border-radius:99px}
