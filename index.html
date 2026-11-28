@@ -1774,7 +1774,7 @@ async function searchYugioh(q){
   if (sc && (/\d/.test(sc[1]) || q.includes('-'))) { const sets = await ygoSetsByCode(sc[1]);
     if (sets.length === 1) return openYugiohSet(sets[0].set_name, sc[3] ? `${sets[0].set_code}-${sc[2] || 'EN'}${sc[3]}` : '');
     if (sets.length > 1) return renderGrid(T('{0} expansiones', sets.length), sets.map(x => ({ img: x.set_image || '', title: x.set_name,
-      sub: [x.set_code, x.tcg_date, T('{0} cartas', x.num_of_cards)].filter(Boolean).join(' · '), price: '', v: null, open: () => openYugiohSet(x.set_name) }))); }
+      sub: [x.set_code, x.tcg_date, T('{0} cartas', x.num_of_cards)].filter(Boolean).join(' · '), price: '', v: null, open: () => openYugiohSet(x.set_name, sc[3] ? `${x.set_code}-${sc[2] || 'EN'}${sc[3]}` : '') }))); }
   // el número puede llevar una letra delante: LDK2-ENK01 / ENY01 / ENJ01 (Legendary Decks II), YGLD-ENA01, DPKB-ENA01…
   const m = q.toUpperCase().replace(/\s+/g, '').match(/^([A-Z0-9]+)-([A-Z]{0,2})([A-Z]?\d+)$/);
   if (m && OCG_REG[m[2]]) return searchYugiohOCG(q.toUpperCase().replace(/\s+/g, ''));
