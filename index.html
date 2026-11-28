@@ -3765,7 +3765,7 @@ function showMine(view, keep){
     ${kinds.filter(([k, n]) => k !== 'normal' && n).length ? `<div class="chips mkinds"><button class="chip${kindFilter === 'all' ? ' on' : ''}" data-kind="all">${T('Todas')}</button>${kinds.filter(([, n]) => n).map(([k, n]) =>
       `<button class="chip k-${k}${kindFilter === k ? ' on' : ''}" data-kind="${k}">${T(kindName(k))} <small>${n}</small></button>`).join('')}</div>` : ''}
     ${Object.entries(tree).map(([g, groups]) => `<h3 class="mg">${ICONS[g] || ''} ${esc(GAMES[g]?.label || g)} <small>${sumOf(Object.values(groups).flat())}</small></h3>
-      ${Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0])).map(([k, arr]) => `<details class="mset" open><summary>${esc(k || T('Todas'))} <small>· ${T('{0} cartas', arr.length)} · ${sumOf(arr)}</small></summary>
+      ${Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0])).map(([k, arr]) => `<details class="mset" open><summary>${esc((groupBy === 'kind' ? k.replace(/^\d+\.\s*/, '') : k) || T('Todas'))} <small>· ${T('{0} cartas', arr.length)} · ${sumOf(arr)}</small></summary>
         ${arr.sort(SORTS[sortBy] || SORTS.num).map(row).join('')}</details>`).join('')}`).join('') || `<div class="msg">${T('Ninguna carta coincide con el filtro.')}</div>`}`
     : `<div class="msg">${T(view === 'fav' ? 'No tienes favoritos todavía.' : 'Tu colección está vacía. Busca una carta y pulsa «➕ Añadir a mi colección».')}</div>`}
   </div>`;
