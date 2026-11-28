@@ -89,7 +89,7 @@ function css(){
   const st = document.createElement('style'); st.id = 'mz-css';
   st.textContent = `
   .mz-tabs{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
-  .mz-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+  .mz-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;align-items:start}
   @media (max-width:900px){.mz-grid{grid-template-columns:1fr}}
   .mz-box{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}
   .mz-box h3{margin:0 0 8px;font-size:15px}
@@ -98,7 +98,6 @@ function css(){
   .mz-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;max-height:70vh;overflow:auto;padding:2px 4px 6px 2px}
   .mz-dgrid{max-height:none;overflow:visible;margin:4px 0 10px;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
   .mz-dgrid .mz-row{padding:5px;gap:4px} .mz-dgrid .mz-row .nm{font-size:11.5px}
-  .mz-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
   .mz-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:7px;border:1px solid var(--line);border-radius:12px;background:var(--bg);text-align:center}
   .mz-row:hover{border-color:var(--accent);background:var(--accent-soft)}
   .mz-row img{flex:1 1 100%;width:100%;aspect-ratio:59/86;object-fit:cover;border-radius:6px;background:var(--line);box-shadow:0 2px 6px rgba(0,0,0,.18)}
