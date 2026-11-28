@@ -31,6 +31,7 @@ async function loadInfo(ids){
 }
 const isExtra = c => EXTRA_RE.test(c?.frameType || '');
 const kindOfCard = c => !c ? 'otra' : isExtra(c) ? 'extra' : /spell/i.test(c.type) ? 'magia' : /trap/i.test(c.type) ? 'trampa' : 'monstruo';
+const KORD = { monstruo: 0, magia: 1, trampa: 2, extra: 3, otra: 4 };
 const KIND = { monstruo: '🟧 Monstruos', magia: '🟩 Mágicas', trampa: '🟪 Trampas', extra: '⬛ Extra', otra: 'Otras' };
 const limitOf = c => { const b = c?.banlist_info?.ban_tcg; return b in LIMIT ? LIMIT[b] : 3; };
 const banTxt = c => { const b = c?.banlist_info?.ban_tcg; return b ? ({ Banned: '⛔ Prohibida', Forbidden: '⛔ Prohibida', Limited: '①  Limitada', 'Semi-Limited': '② Semilimitada' })[b] || b : ''; };
@@ -94,8 +95,10 @@ function css(){
   .mz-box h3{margin:0 0 8px;font-size:15px}
   .mz-tools{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
   .mz-tools input,.mz-tools select{flex:1 1 140px;min-width:0}
-  .mz-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px;max-height:70vh;overflow:auto;padding:2px 4px 6px 2px}
-  .mz-dgrid{max-height:none;overflow:visible;margin:4px 0 10px}
+  .mz-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;max-height:70vh;overflow:auto;padding:2px 4px 6px 2px}
+  .mz-dgrid{max-height:none;overflow:visible;margin:4px 0 10px;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+  .mz-dgrid .mz-row{padding:5px;gap:4px} .mz-dgrid .mz-row .nm{font-size:11.5px}
+  .mz-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
   .mz-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:7px;border:1px solid var(--line);border-radius:12px;background:var(--bg);text-align:center}
   .mz-row:hover{border-color:var(--accent);background:var(--accent-soft)}
   .mz-row img{flex:1 1 100%;width:100%;aspect-ratio:59/86;object-fit:cover;border-radius:6px;background:var(--line);box-shadow:0 2px 6px rgba(0,0,0,.18)}
@@ -287,7 +290,7 @@ function buildPage(page, col){
     const name = id => own[id]?.name || info[id]?.name || '#' + id;
     const q = normName(state.q || '');
     const avail = Object.values(own).filter(o => (state.f === 'all' || kindOfCard(info[o.id]) === state.f) && (!q || normName(o.name + ' ' + (info[o.id]?.name || '') + ' ' + (info[o.id]?.archetype || '')).includes(q)))
-      .sort((a, b) => kindOfCard(info[a.id]).localeCompare(kindOfCard(info[b.id])) || a.name.localeCompare(b.name));
+      .sort((a, b) => KORD[kindOfCard(info[a.id])] - KORD[kindOfCard(info[b.id])] || a.name.localeCompare(b.name));
     const maxOf = id => Math.min(own[id]?.qty || 0, limitOf(info[id]));
     const canAdd = id => usedOf(d, id) < maxOf(id);
     const nM = count(d.main), nE = count(d.extra), nS = count(d.side);
@@ -308,7 +311,7 @@ function buildPage(page, col){
       const byK = {};
       for (const [id, c] of Object.entries(sec)) (byK[kindOfCard(info[id])] ||= []).push([Number(id), c]);
       return `<div class="mz-sec"><span>${title}</span><span class="${n < lo || n > hi ? 'bad' : 'ok'}">${n} / ${lo ? lo + '–' : ''}${hi}</span></div>
-        ${n ? Object.entries(byK).map(([k, arr]) => `<div class="note">${T(KIND[k])} · ${arr.reduce((s, x) => s + x[1], 0)}</div><div class="mz-list mz-dgrid">` + arr.sort((a, b) => name(a[0]).localeCompare(name(b[0]))).map(([id, c]) => {
+        ${n ? Object.entries(byK).sort((a, b) => KORD[a[0]] - KORD[b[0]]).map(([k, arr]) => `<div class="note">${T(KIND[k])} · ${arr.reduce((s, x) => s + x[1], 0)}</div><div class="mz-list mz-dgrid">` + arr.sort((a, b) => name(a[0]).localeCompare(name(b[0]))).map(([id, c]) => {
           const o = own[id]?.qty || 0;
           return `<div class="mz-row${c > o ? ' miss' : ''}"><img src="${img(id)}" alt="" loading="lazy"><span class="nm">${esc(name(id))}<small>${c > o ? T('te faltan {0}', c - o) : T('tienes {0}', o)}${banTxt(info[id]) ? ' · ' + T(banTxt(info[id])) : ''}</small></span>
             <button data-a="rm" data-s="${key}" data-id="${id}">−</button><span class="ct">${c}</span><button data-a="add" data-s="${key}" data-id="${id}"${canAdd(id) ? '' : ' disabled'}>+</button></div>`; }).join('') + '</div>').join('')
@@ -421,7 +424,7 @@ async function openDeck(d, col, page){
   const group = arr => { const g = {}; for (const id of arr) g[id] = (g[id] || 0) + 1; return Object.entries(g).map(([id, n]) => [Number(id), n]); };
   let missN = 0, missE = 0;
   const sec = (t, arr) => { const g = group(arr);
-    return `<div class="mz-sec"><span>${t}</span><span>${arr.length}</span></div><div class="mz-list mz-dgrid">` + g.sort((a, b) => kindOfCard(info[a[0]]).localeCompare(kindOfCard(info[b[0]])) || (info[a[0]]?.name || '').localeCompare(info[b[0]]?.name || '')).map(([id, n]) => {
+    return `<div class="mz-sec"><span>${t}</span><span>${arr.length}</span></div><div class="mz-list mz-dgrid">` + g.sort((a, b) => KORD[kindOfCard(info[a[0]])] - KORD[kindOfCard(info[b[0]])] || (info[a[0]]?.name || '').localeCompare(info[b[0]]?.name || '')).map(([id, n]) => {
       const o = col ? own(id) : null, falta = o == null ? 0 : Math.max(0, n - o), c = info[id];
       const pe = Number(c?.card_prices?.[0]?.cardmarket_price) || 0;
       if (falta) { missN += falta; missE += falta * pe; }
