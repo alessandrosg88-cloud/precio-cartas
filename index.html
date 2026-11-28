@@ -1723,7 +1723,8 @@ function parseSetList(text){
       const f = main.split(';').map(x => x.trim());
       if (!f[0] || !f[1]) continue;
       const rs = (f[2] ? f[2].split(',').map(r => r.trim()).filter(Boolean) : defR).map(r => ABBR_RAR[r] || r);
-      out.push({ code: f[0].toUpperCase(), name: f[1], rs: rs.length ? rs : ['—'], ea: /extended art|overframe/i.test(opt + ' ' + (par.options || '')) });
+      const art = (opt.match(/\((\w+) artwork\)/i) || [])[1];   // «(2nd artwork)»: misma carta con otro dibujo
+      out.push({ code: f[0].toUpperCase(), name: f[1], rs: rs.length ? rs : ['—'], ea: /extended art|overframe/i.test(opt + ' ' + (par.options || '')), ...(art ? { art: art.toLowerCase() } : {}) });
     }
   }
   return out;
@@ -1792,26 +1793,31 @@ const jpPrices = code => { const k = String(code).toUpperCase();
     updated: new Date().toISOString(),
     // las versiones con otro dibujo llevan el código con una marca detrás: «QCAC-JP021[b]EX版», «QCAC-JP021[c]地球»
     list: (j?.items || []).filter(x => String(x.fname || '').toUpperCase().replace(/\[.*$/, '').trim() === k && x.price > 0 && !x.is_hidden_price).map(x => ({
-      a: bwArt(String(x.fname || '').slice(k.length)),
+      a: bwArt(String(x.fname || '').slice(k.length)), L: (String(x.fname || '').slice(k.length).match(/^\[([a-z0-9]+)\]/i) || [])[1]?.toLowerCase() || '',
       r: bwRar(x.rarity?.web) || x.rarity?.slip || '', rj: x.rarity?.web || x.rarity?.slip || '', n: x.name || '', y: Number(x.price), s: String(x.stock_count ?? ''),
       c: x.condition?.web && !/プレイ用/.test(x.condition.web) ? x.condition.web : '', of: /【OF】|オーバーフレーム/.test((x.rarity?.slip || '') + (x.rarity?.web || '') + (x.name || '')) })) }))
     .catch(() => (delete jpCache[k], null)); };
 // precios de esa versión: misma rareza y misma Overframe (sin las de oferta con daños, si hay otras)
+// cartas con varios dibujos: dibujo de Yugipedia («2nd artwork») -> letra de BIGWEB («[b]»). Se pueden añadir más.
+const BW_ARTS = { 'QCAC-JP021': { '4th': 'a', '2nd': 'b', '3rd': 'c', '9th': 'd', 'new': 'e' } };
+const artName = a => !a ? '' : a === 'new' ? T('dibujo nuevo') : T('dibujo {0}', parseInt(a) || a);
 const jpFor = (jp, s) => { if (!jp?.list?.length || !s) return [];
-  const of = isOF(s), sameR = x => !s.set_rarity || s.set_rarity === '—' || x.r === s.set_rarity;
+  const of = isOF(s), L = s.art && BW_ARTS[String(s.set_code).toUpperCase()]?.[s.art];
+  const sameR = x => (!s.set_rarity || s.set_rarity === '—' || x.r === s.set_rarity) && (!L || !x.L || x.L === L);
   let l = jp.list.filter(x => x.of === of && sameR(x));
   // BIGWEB no siempre marca la Overframe (p. ej. las Prismatic Secret de LOCH, que lo son todas): si de esa rareza
   // no tiene ninguna marcada como Overframe, esas valen para la versión Overframe
   if (!l.length && of) { const r2 = jp.list.filter(sameR); if (r2.length && !r2.some(x => x.of)) l = r2; }
   const good = l.filter(x => !x.c); return good.length ? good : l; };
 const jpStock = s => s === '0' ? T('agotado') : /^\d+$/.test(s) ? T('quedan {0}', s) : '';
-const ygoLabelOf = s => s ? `${s.set_code} · ${s.set_rarity}${s.variant ? ' · ' + s.variant : ''}` : '';
+const artTxt = a => !a ? '' : a === 'new' ? 'New artwork' : a + ' artwork';
+const ygoLabelOf = s => s ? `${s.set_code} · ${s.set_rarity}${s.variant ? ' · ' + s.variant : ''}${s.art ? ' · ' + artTxt(s.art) : ''}` : '';
 async function openYugiohOCG(c, code, f){
   const [scans0, pr] = await Promise.all([withTimeout(ygpScans(c.name), 4000), withTimeout(ygoPrints(c.name), 4000)]);
   const scans = scans0 || [];
   const reg = ygpRegion(code);
   const items = [];
-  for (const h of f.hits) for (const r of h.rs) items.push({ set_code: code, set_rarity: r, set_name: f.setName, prints: [], ...(OCG_REG[reg] ? { ocg: reg } : { ygp: true }), ...(h.ea ? { variant: 'Extended Art' } : {}) });
+  for (const h of f.hits) for (const r of h.rs) items.push({ set_code: code, set_rarity: r, set_name: f.setName, prints: [], ...(OCG_REG[reg] ? { ocg: reg } : { ygp: true }), ...(h.ea ? { variant: 'Extended Art' } : {}), ...(h.art ? { art: h.art } : {}) });
   const want = pendingLabel; pendingLabel = null;
   const idx = want ? items.findIndex(s => ygoLabelOf(s).toUpperCase() === String(want).toUpperCase()) : -1;
   // referencia: la versión inglesa (TCG) más parecida, con su precio
@@ -1824,7 +1830,7 @@ async function openYugiohOCG(c, code, f){
   const jp = OCG_REG[reg] ? await withTimeout(jpPrices(code), 4000) : null;
   const jpMin = s => { const l = jpFor(jp, s); return l.length ? Math.min(...l.map(x => x.y)) : null; };
   return showVersions(items, idx < 0 ? 0 : idx, async s => yugiohView(c, s, scanOf(s), [], null, { ocgRef: ref(s), jp: jpFor(jp, s), jpUpd: jp?.updated }),
-    s => { const x = scanOf(s), y = jpMin(s); return { r: s.set_rarity, of: isOF(s), gmr: isGMR(s), str: isStR(s), t: s.set_code + (s.variant ? ' · ' + s.variant : ''), p: y ? yen(y) : '', n: y ? y * FX.JPY : null,
+    s => { const x = scanOf(s), y = jpMin(s); return { r: s.set_rarity, of: isOF(s), gmr: isGMR(s), str: isStR(s), t: s.set_code + (s.variant ? ' · ' + s.variant : '') + (s.art ? ' · ' + artName(s.art) : ''), p: y ? yen(y) : '', n: y ? y * FX.JPY : null,
       i: x ? ygpThumb(x.url) : c.card_images?.[0]?.image_url_small, rep: !x }; });
 }
 
@@ -2109,7 +2115,7 @@ function yugiohView(c, set, scan, group = [], pr = null, loc = {}){
     img: scan?.url || c.card_images?.[0]?.image_url, replica: !scan, deepQ: loc.code || set?.set_code || c.name, name: locName || c.name, subname: locName && locName !== c.name ? c.name : '', rarity: set?.set_rarity,
     alts,
     updated: jy ? T('BIGWEB, consultado ahora') : pr && ps.length ? T(se ? 'Cardmarket del {0}' : 'TCGplayer del {0}', fecha(pr.updated)) : '',
-    versionLabel: set ? `${loc.code || set.set_code} · ${set.set_rarity}${set.variant ? ' · ' + set.variant : ''}` : '',
+    versionLabel: set ? `${loc.code || set.set_code} · ${set.set_rarity}${set.variant ? ' · ' + set.variant : ''}${set.art ? ' · ' + artTxt(set.art) : ''}` : '',
     meta: set ? `${esc(set.set_name)} · ${esc(loc.code || set.set_code)}${set.variant ? ' · ' + esc(ofText(set.variant)) : ''}${set.ofx ? ' · Overframe' : ''}` : esc(c.type),
     mainLabel: jy ? 'Precio en Japón (BIGWEB)' : set?.ocg || set?.ygp ? 'Precio de esta edición exacta' : se ? 'Precio en Cardmarket de esta edición' : sp ? 'Precio de esta edición exacta' : approx ? 'Precio orientativo de esta edición' : set ? 'Precio de esta edición exacta' : 'Precio en Cardmarket (desde)',
     mainValue: jy ? yen(jy) : se ? eur(se) : sp ? usd(sp) : approx ? usd(approx) : set ? '' : eur(p.cardmarket_price) || usd(p.tcgplayer_price),
