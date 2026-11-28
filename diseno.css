@@ -150,3 +150,7 @@ td.sec{background:transparent!important;color:var(--muted)!important;font-size:1
 .mz-row{background:transparent!important;border:0!important}
 .mz-row img{border-radius:5%/3.6%!important;box-shadow:var(--shadow)}
 .mz-bar{height:8px!important;border-radius:99px}.mz-bar i{background:var(--good)!important;border-radius:99px}
+
+/* las cartas de las filas empiezan siempre arriba (aunque no tengan minigráfica debajo) */
+.top5{align-items:flex-start!important}
+.top5 button{display:flex!important;flex-direction:column;justify-content:flex-start;align-items:stretch;align-self:flex-start}
