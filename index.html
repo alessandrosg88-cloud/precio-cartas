@@ -861,7 +861,18 @@ const fxTo = (v, c) => v == null || v === '' || CUR === 'orig' || !FX[c] || !FX[
 const fxJoin = tot => { if (CUR === 'orig') return tot; const o = {};
   for (const [c, v] of Object.entries(tot)) { const x = fxTo(v, c), k = x == null ? c : CUR; o[k] = (o[k] || 0) + (x == null ? v : x); } return o; };
 // copia de una carta guardada con sus precios ya pasados a la moneda elegida (para sumar y ordenar)
-const fxItem = i => { if (CUR === 'orig' || !i.cur || !FX[i.cur] || i.cur === CUR) return i;
+// cartas guardadas solo con el texto del precio («580 JPY», «12,92 €»): se saca la moneda y el número
+const priceFix = i => {
+  if (!i || (i.value && i.cur) || !i.price) return i;
+  const t = String(i.price), cur = i.cur || (/€|EUR/.test(t) ? 'EUR' : /¥|円|JPY/.test(t) ? 'JPY' : /£|GBP/.test(t) ? 'GBP' : /\$|USD/.test(t) ? 'USD' : '');
+  let v = Number(i.value) || null;
+  if (!v && cur) { let n = (t.match(/[\d.,]+/) || [''])[0];
+    if (cur === 'JPY') n = n.replace(/\D/g, '');
+    else if (/,\d{1,2}$/.test(n)) n = n.replace(/\./g, '').replace(',', '.'); else n = n.replace(/,/g, '');
+    v = Number(n) || null; }
+  return v && cur ? { ...i, value: v, cur } : i;
+};
+const fxItem = i => { i = priceFix(i); if (CUR === 'orig' || !i.cur || !FX[i.cur] || i.cur === CUR) return i;
   const bc = i.buyCur || i.cur, tc = i.tcur || i.cur;
   return { ...i, value: fxTo(i.value, i.cur), prevValue: fxTo(i.prevValue, i.cur), cur: CUR,
     ...(i.buy != null && FX[bc] ? { buy: fxTo(i.buy, bc) || 0, buyCur: CUR } : {}),
@@ -3248,7 +3259,7 @@ window.pcChart = chartHTML;
 
 // ---------------------------------------------------------------- HISTORIAL DE PRECIOS (real, registrado al consultar)
 const HKEY = 'pc_hist_v1';
-const curOf = txt => /€/.test(txt) ? 'EUR' : /¥|円/.test(txt) ? 'JPY' : /\$/.test(txt) ? 'USD' : '';
+const curOf = txt => /€|EUR/.test(txt) ? 'EUR' : /¥|円|JPY/.test(txt) ? 'JPY' : /£|GBP/.test(txt) ? 'GBP' : /\$|USD/.test(txt) ? 'USD' : '';
 const plain = h => { const d = document.createElement('div'); d.innerHTML = h || ''; d.querySelectorAll('.conv[data-o]').forEach(x => x.replaceWith(x.dataset.o)); return d.textContent.trim(); };
 function record(id, value, cur, info = {}){
   const H = LS.get(HKEY, {});
@@ -3711,7 +3722,7 @@ onAuthStateChanged(auth, u => {
 
 // ---------- La carta que se está viendo ----------
 const plain = h => { const d = document.createElement('div'); d.innerHTML = h || ''; d.querySelectorAll('.conv[data-o]').forEach(x => x.replaceWith(x.dataset.o)); return d.textContent.trim(); };
-const curOf = txt => /€/.test(txt) ? 'EUR' : /¥|円/.test(txt) ? 'JPY' : /\$/.test(txt) ? 'USD' : '';
+const curOf = txt => /€|EUR/.test(txt) ? 'EUR' : /¥|円|JPY/.test(txt) ? 'JPY' : /£|GBP/.test(txt) ? 'GBP' : /\$|USD/.test(txt) ? 'USD' : '';
 function cardFrom(v){
   const label = v.versionLabel || '';
   const meta = plain(v.meta);
@@ -3931,7 +3942,7 @@ function showMine(view, keep){
       <span class="mthumb">${i.img ? `<img src="${esc(i.img)}" alt="" loading="lazy">` : '<span class="noimg">🃏</span>'}${thumbTags(i)}</span>
       <div class="mi"><button class="link mopen">${esc(i.name)}</button>${i.game === 'yugioh' && (i.of || isOF(i.label)) ? ' ' + OF_BADGE : ''}${i.game === 'yugioh' && isGMR(i.rarity || i.label) ? ' ' + GMR_BADGE : ''}${i.game === 'yugioh' && isStR(i.rarity || i.label) ? ' ' + STR_BADGE : ''}${i.game === 'yugioh' && isStamp(i.label) ? ' ' + STAMP_BADGE(i.set) : ''}
         <div class="note">${esc(ofText([i.label, groupBy === 'rarity' ? i.set : i.rarity].filter(Boolean).join(' · ')))}</div>
-        <div class="note"><b>${(i.value && i.cur && fmt(i.value, i.cur)) || esc(i.price || '')}</b>${window.pcSpark ? window.pcSpark(window.pcHistOf?.(i)) : ''}${ch != null ? ` <span class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '▲' : '▼'}${Math.abs(ch).toFixed(1)}%</span>` : ''}
+        <div class="note"><b>${(pf => pf.value && pf.cur && fmt(pf.value, pf.cur))(priceFix(i)) || esc(i.price || '')}</b>${window.pcSpark ? window.pcSpark(window.pcHistOf?.(i)) : ''}${ch != null ? ` <span class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '▲' : '▼'}${Math.abs(ch).toFixed(1)}%</span>` : ''}
           ${i.buy != null ? ` · ${T('Compra')}: ${fmt(i.buy, i.buyCur || i.cur) || '0'}${ipl != null ? ` <span class="${ipl >= 0 ? 'up' : 'down'}">(${ipl >= 0 ? '+' : '−'}${fmt(Math.abs(ipl), i.cur) || '0'})</span>` : ''}` : ''}
           ${i.updated?.toDate ? ' · ' + T('Precio guardado el {0}. Abre la carta para actualizarlo.', i.updated.toDate().toLocaleDateString(LOCALE())) : ''}</div>
         <div class="tags">${i.cond ? `<span class="tag cond">${esc(i.cond)}</span>` : ''}${i.lang ? `<span class="tag">${esc(i.lang)}</span>` : ''}${i.buyDate ? `<span class="tag">🗓 ${esc(new Date(i.buyDate).toLocaleDateString(LOCALE()))}</span>` : ''}
