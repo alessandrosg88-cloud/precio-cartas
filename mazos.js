@@ -114,10 +114,15 @@ function css(){
   .mz-head input{flex:1 1 180px;font-weight:700}
   .mz-warn{font-size:12.5px;margin:6px 0;padding:6px 10px;border-radius:8px;background:var(--gold-soft,#fff4d6)}
   .mz-ok{font-size:12.5px;margin:6px 0;padding:6px 10px;border-radius:8px;background:var(--accent-soft)}
-  .mz-decks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
-  .mz-deck{display:flex;gap:10px;text-align:left;border:1px solid var(--line);border-radius:14px;padding:10px;background:var(--card);color:var(--text);cursor:pointer;font:inherit}
-  .mz-deck img{width:56px;border-radius:6px;flex:none;background:var(--line)}
-  .mz-deck b{display:block;font-size:14px} .mz-deck small{display:block;color:var(--muted);font-size:12px;line-height:1.3}
+  .mz-decks{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+  .mz-deck{display:flex;flex-direction:column;gap:8px;text-align:left;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--card);color:var(--text);cursor:pointer;font:inherit;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .mz-deck:hover{border-color:var(--accent)}
+  .mz-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+  .mz-strip img{width:100%;aspect-ratio:59/86;object-fit:cover;border-radius:5px;background:var(--line);box-shadow:0 1px 4px rgba(0,0,0,.2)}
+  .mz-deck .mz-txt{display:block;min-width:0}
+  .mz-deck b{display:block;font-size:15px;line-height:1.25;margin-bottom:2px} .mz-deck small{display:block;color:var(--muted);font-size:12.5px;line-height:1.35}
+  .mz-deck .mz-btns{margin:4px 0 0}
+  .mz-deck .gbtn{font-size:13px;padding:7px 12px;min-height:0;line-height:1.2;border-radius:10px;box-shadow:none;width:auto}
   .mz-bar{height:6px;border-radius:99px;background:var(--line);margin-top:5px;overflow:hidden}.mz-bar i{display:block;height:100%;background:var(--good)}
   .mz-btns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}`;
   document.head.appendChild(st);
@@ -168,6 +173,10 @@ function put(d, id, n, own){
   if (sec === d.main && count(d.main) + k > 60) return 0;
   sec[id] = (sec[id] || 0) + k; return k;
 }
+// 5 cartas para enseñar el mazo: primero las más usadas/valiosas del Extra y del Main, sin repetir
+const stripOf = ids => { const u = [...new Set(ids.map(Number).filter(Boolean))].slice(0, 5);
+  return u.length ? `<span class="mz-strip">${u.map(id => `<img src="${img(id)}" alt="" loading="lazy">`).join('')}</span>` : ''; };
+const deckIds = d => [...Object.entries(d.main).sort((a, b) => b[1] - a[1]).map(x => x[0]), ...Object.keys(d.extra)];
 function deckValue(d, own){ let v = 0; for (const sec of [d.main, d.extra, d.side]) for (const [id, n] of Object.entries(sec)) v += (own[id]?.value || 0) * n; return v; }
 
 async function suggestPage(page, col){
@@ -223,26 +232,25 @@ async function suggestPage(page, col){
   const missCost = n => n.missIds.reduce((s, [id, k]) => s + k * (Number(info[id]?.card_prices?.[0]?.cardmarket_price) || 0), 0);
   if (state.tab !== 'suggest') return;
 
-  const deckCard = (title, sub, d, extra, btn) => { const cover = Object.keys(d.extra)[0] || Object.keys(d.main)[0];
-    return `<div class="mz-deck">${cover ? `<img src="${img(cover)}" alt="" loading="lazy">` : ''}<span style="flex:1;min-width:0"><b>${esc(title)}</b><small>${sub}</small>${extra || ''}
-      <span class="mz-btns">${btn}</span></span></div>`; };
+  const deckCard = (title, sub, ids, extra, btn) => `<div class="mz-deck">${stripOf(ids)}<span class="mz-txt"><b>${esc(title)}</b><small>${sub}</small>${extra || ''}
+      <span class="mz-btns">${btn}</span></span></div>`;
   const sugg = [];
   page(`
     <p class="note">${T('La página mira las {0} cartas distintas de Yu-Gi-Oh! de tu colección y te propone mazos que puedes montar con ellas.', Object.keys(own).length)}</p>
     ${products.length ? `<h3>📦 ${T('Mazos que ya tienes completos')}</h3><p class="note">${T('Barajas de estructura y mazos de productos que tienes casi enteros en tu colección.')}</p>
       <div class="mz-decks">${products.map(p => { sugg.push(p.d); const ok = p.nM >= 40;
-        return deckCard(p.d.name, `Main ${p.nM} · Extra ${p.nE}${deckValue(p.d, own) ? ' · ' + fmtE(deckValue(p.d, own)) : ''}`, p.d,
+        return deckCard(p.d.name, `Main ${p.nM} · Extra ${p.nE}${deckValue(p.d, own) ? ' · ' + fmtE(deckValue(p.d, own)) : ''}`, deckIds(p.d),
           `<small>${ok ? '✅ ' + T('¡Listo para jugar!') : '⚠️ ' + T('Te faltan {0} cartas para llegar a 40', 40 - p.nM)}</small>`,
           `<button class="gbtn" data-sg="${sugg.length - 1}">🧱 ${T('Abrir en el constructor')}</button>`); }).join('')}</div>` : ''}
     <h3>🧬 ${T('Mazos por arquetipo con tus cartas')}</h3>
     <p class="note">${T('Junta tus cartas de cada arquetipo, las que lo apoyan y las cartas genéricas buenas que tienes (las que más se usan en torneos).')}</p>
     ${archDecks.length ? `<div class="mz-decks">${archDecks.map(x => { sugg.push(x.d);
-      return deckCard(x.a, `${T('{0} cartas del arquetipo', x.coreN)} · Main ${x.nM} · Extra ${x.nE}`, x.d,
+      return deckCard(x.a, `${T('{0} cartas del arquetipo', x.coreN)} · Main ${x.nM} · Extra ${x.nE}`, deckIds(x.d).filter(id => info[id]?.archetype === x.a).concat(deckIds(x.d)),
         `<small>${x.ready ? '✅ ' + T('¡Puedes montarlo ya!') : '⚠️ ' + T('Te faltan {0} cartas para llegar a 40', 40 - x.nM)}</small><div class="mz-bar"><i style="width:${Math.min(100, x.nM / 40 * 100)}%"></i></div>`,
         `<button class="gbtn" data-sg="${sugg.length - 1}">🧱 ${T('Abrir en el constructor')}</button><button class="gbtn soft" data-miss="${esc(x.a)}">🛒 ${T('Qué cartas me faltan')}</button>`); }).join('')}</div>`
       : `<p class="note">${T('No tienes suficientes cartas de ningún arquetipo (mínimo 5).')}</p>`}
     ${near.length ? `<h3>🏆 ${T('Mazos de torneo más parecidos a tu colección')}</h3>
-      <div class="mz-decks">${near.map((n, k) => deckCard(n.x.n, `${n.x.c === 'torneo' ? '🏆 ' : '📈 '}${esc([n.x.pl, n.x.t].filter(Boolean).join(' · ') || n.x.who)}`, { main: { [n.x.cv || n.x.m[0]]: 1 }, extra: {} },
+      <div class="mz-decks">${near.map((n, k) => deckCard(n.x.n, `${n.x.c === 'torneo' ? '🏆 ' : '📈 '}${esc([n.x.pl, n.x.t].filter(Boolean).join(' · ') || n.x.who)}`, [n.x.cv, ...n.x.e, ...n.x.m],
         `<small>${T('Tienes {0} de {1} cartas', n.have, n.tot)} · ${T('te faltan {0}', n.miss)}${missCost(n) ? ' (~' + fmtE(missCost(n)) + ')' : ''}</small><div class="mz-bar"><i style="width:${n.have / n.tot * 100}%"></i></div>`,
         `<button class="gbtn soft" data-near="${k}">👀 ${T('Ver mazo')}</button>`)).join('')}</div>` : ''}`);
   out.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { state.deck = structuredClone(sugg[Number(b.dataset.sg)]); state.q = ''; showDecks('build'); });
@@ -366,7 +374,7 @@ async function minePage(page){
       const tot = [...Object.entries(d.main), ...Object.entries(d.extra), ...Object.entries(d.side)];
       const own = col ? tot.reduce((s, [id, c]) => s + Math.min(c, col.own[id]?.qty || 0), 0) : null, all = tot.reduce((s, [, c]) => s + c, 0);
       const cover = Object.keys(d.extra)[0] || Object.keys(d.main)[0];
-      return `<div class="mz-deck" data-id="${d.id}">${cover ? `<img src="${img(cover)}" alt="">` : ''}<span style="flex:1"><b>${esc(d.name)}</b>
+      return `<div class="mz-deck" data-id="${d.id}">${stripOf(deckIds(d))}<span class="mz-txt"><b>${esc(d.name)}</b>
         <small>Main ${count(d.main)} · Extra ${count(d.extra)} · Side ${count(d.side)}</small>
         ${own != null ? `<small>${T('Tienes {0} de {1} cartas', own, all)}</small><div class="mz-bar"><i style="width:${all ? own / all * 100 : 0}%"></i></div>` : ''}
         <span class="mz-btns"><button class="gbtn soft" data-open="${d.id}">✏️ ${T('Editar')}</button><button class="gbtn soft" data-del="${d.id}">🗑</button></span></span></div>`; }).join('')}</div>`
@@ -403,7 +411,7 @@ async function searchPage(page){
         <select id="mzso">${[['own', 'Los que más cartas tengo'], ['new', 'Más recientes'], ['price', 'Más baratos']].map(([k, t]) => `<option value="${k}"${state.sort === k ? ' selected' : ''}>${T(t)}</option>`).join('')}</select></div>
       <p class="note">${T('{0} mazos · YGOPRODeck, actualizado el {1}', list.length, new Date(deckData.updated).toLocaleDateString())}${col ? '' : ' · ' + T('Entra en tu cuenta para ver cuántas cartas tienes de cada mazo.')}</p>
       <div class="mz-decks">${shown.map(d => { const p = pct(d);
-        return `<button class="mz-deck" data-id="${d.id}"><img src="${img(d.cv || d.e[0] || d.m[0])}" alt="" loading="lazy"><span style="flex:1;min-width:0"><b>${esc(d.n)}</b>
+        return `<button class="mz-deck" data-id="${d.id}">${stripOf([d.cv, ...d.e, ...d.m])}<span class="mz-txt"><b>${esc(d.n)}</b>
           <small>${d.c === 'torneo' ? '🏆 ' : '📈 '}${esc([d.pl, d.t].filter(Boolean).join(' · ') || d.who)}</small>
           <small>${d.pr ? T('Precio aprox.') + ' ' + d.pr.toFixed(0) + ' $' : ''}${d.at ? ' · ' + esc(d.at) : ''}</small>
           ${p != null ? `<small>${T('Tienes el {0}% de las cartas', Math.round(p * 100))}</small><div class="mz-bar"><i style="width:${p * 100}%"></i></div>` : ''}</span></button>`; }).join('')}</div>`);
