@@ -134,6 +134,8 @@ window.PC_BG = /[?&]bg=1\b/.test(location.search) && window.parent !== window;</
   .stb{display:inline-block;vertical-align:middle;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:800}
   .chip.stc{border-color:#e0462f}
   .gchips{margin:0 0 12px}
+  .mkinds{margin:0 0 12px}
+  .mkinds .k-st{border-color:#e0462f} .mkinds .k-of{border-color:#e0a3ff} .mkinds .k-gmr{border-color:#f2b632} .mkinds .k-str{border-color:#7a5cff}
   .top5 .oft.t2{top:40px}
   .top5 .oft{top:24px}
   .ofnote{font-size:12.5px;color:var(--muted);margin:-4px 0 12px}
@@ -3596,7 +3598,12 @@ function drawMine(){
 }
 
 // ---------- Pantalla "Mi colección" / "Favoritos" (2.0: dashboard, compra, estado, listas, objetivos) ----------
-let mineView = null, groupBy = 'set', gameFilter = 'all', listFilter = 'all', sortBy = 'num', mq = '';
+let mineView = null, groupBy = 'set', gameFilter = 'all', listFilter = 'all', sortBy = 'num', mq = '', kindFilter = 'all';
+// tipo especial de cada carta guardada (Yu-Gi-Oh!): con sello, Overframe, Grand Master Rare, Starlight o normal
+const KINDS = [['st', '🏅 Con sello'], ['of', '🖼️ Overframe'], ['gmr', '🏆 Grand Master Rare'], ['str', '✨ Starlight Rare'], ['normal', '🃏 Normales']];
+const kindOf = i => i.game !== 'yugioh' ? 'normal' : isStamp(i.label) ? 'st' : (i.of || isOF(i.label)) ? 'of'
+  : isGMR(i.rarity || i.label) ? 'gmr' : isStR(i.rarity || i.label) ? 'str' : 'normal';
+const kindName = k => (KINDS.find(x => x[0] === k) || ['', ''])[1];
 const CONDS = ['Mint', 'Near Mint', 'Excellent', 'Good', 'Light Played', 'Played', 'Poor'];
 const fmt = (v, c) => money(v, c, c === 'JPY' ? 0 : 2);
 const sumBy = (arr, f) => { const t = {}; for (const i of arr) { const r = f(i); if (r && r[1] != null && !isNaN(r[1])) t[r[0]] = (t[r[0]] || 0) + r[1]; } return t; };
@@ -3681,7 +3688,10 @@ function showMine(view, keep){
   if (gameFilter !== 'all' && !games.includes(gameFilter)) gameFilter = 'all';
   if (listFilter !== 'all' && !lists.includes(listFilter)) listFilter = 'all';
   const toks = normName(mq).split(/\s+/).filter(Boolean);
+  const kinds = KINDS.map(([k]) => [k, all.filter(i => kindOf(i) === k).length]);
+  if (kindFilter !== 'all' && !kinds.some(([k, n]) => k === kindFilter && n)) kindFilter = 'all';
   const list = all.filter(i => (gameFilter === 'all' || i.game === gameFilter) && (listFilter === 'all' || listsOf(i).includes(listFilter))
+    && (kindFilter === 'all' || kindOf(i) === kindFilter)
     && toks.every(k => normName([i.name, i.label, i.set, i.rarity, i.cond, i.lang, ...listsOf(i)].join(' ')).includes(k)));
   const q = i => view === 'fav' ? 1 : i.qty;
   // dashboard
@@ -3709,7 +3719,8 @@ function showMine(view, keep){
       ${hpts.length >= 2 && window.pcChart ? window.pcChart(hpts, mainCur) : `<p class="note">${T('Se guarda un punto cada día que abres la app con la sesión iniciada (en este dispositivo). En unos días verás aquí la gráfica.')}</p>`}
       <p class="note">${T('Los precios de cada carta se actualizan cuando abres su ficha.')}</p></div>` : '';
   // orden
-  const key2 = i => groupBy === 'rarity' ? (i.rarity || '—') : groupBy === 'cond' ? (i.cond || T('Sin estado')) : groupBy === 'none' ? '' : (i.set || T('Sin expansión'));
+  // «Especiales»: el número delante sirve para ordenar los grupos (con sello, Overframe, GMR, Starlight, normales)
+  const key2 = i => groupBy === 'kind' ? `${KINDS.findIndex(x => x[0] === kindOf(i)) + 1}. ${kindName(kindOf(i))}` : groupBy === 'rarity' ? (i.rarity || '—') : groupBy === 'cond' ? (i.cond || T('Sin estado')) : groupBy === 'none' ? '' : (i.set || T('Sin expansión'));
   const plOf = i => i.buy != null && i.value ? (i.value - i.buy) * (i.qty || 1) : -1e12;
   const SORTS = { num: (a, b) => (a.label || a.name).localeCompare(b.label || b.name, 'en', { numeric: true }),
     hi: (a, b) => (b.value || 0) * q(b) - (a.value || 0) * q(a), lo: (a, b) => (a.value || 1e12) - (b.value || 1e12),
@@ -3748,9 +3759,11 @@ function showMine(view, keep){
       <input id="mfind" placeholder="🔎 ${T('Buscar en mi colección')}" value="${esc(mq)}">
       <select id="mgame"><option value="all">${T('Todos los juegos')}</option>${games.map(g => `<option value="${g}"${g === gameFilter ? ' selected' : ''}>${esc(GAMES[g]?.label || g)}</option>`).join('')}</select>
       ${lists.length ? `<select id="mlist"><option value="all">${T('Todas las listas')}</option>${lists.map(l => `<option value="${esc(l)}"${l === listFilter ? ' selected' : ''}>#${esc(l)}</option>`).join('')}</select>` : ''}
-      <select id="mgroup" aria-label="${T('Agrupar por')}"><option value="set">${T('Agrupar')}: ${T('Expansión')}</option><option value="rarity"${groupBy === 'rarity' ? ' selected' : ''}>${T('Agrupar')}: ${T('Rareza')}</option><option value="cond"${groupBy === 'cond' ? ' selected' : ''}>${T('Agrupar')}: ${T('Estado')}</option><option value="none"${groupBy === 'none' ? ' selected' : ''}>${T('Sin agrupar')}</option></select>
+      <select id="mgroup" aria-label="${T('Agrupar por')}"><option value="set">${T('Agrupar')}: ${T('Expansión')}</option><option value="kind"${groupBy === 'kind' ? ' selected' : ''}>${T('Agrupar')}: ${T('Especiales aparte')}</option><option value="rarity"${groupBy === 'rarity' ? ' selected' : ''}>${T('Agrupar')}: ${T('Rareza')}</option><option value="cond"${groupBy === 'cond' ? ' selected' : ''}>${T('Agrupar')}: ${T('Estado')}</option><option value="none"${groupBy === 'none' ? ' selected' : ''}>${T('Sin agrupar')}</option></select>
       <select id="msort" aria-label="${T('Ordenar')}">${[['num', 'Ordenar por número'], ['hi', 'Más valiosas primero'], ['lo', 'Más baratas primero'], ['name', 'Por nombre'], ['pl', 'Más beneficio primero'], ['new', 'Actualizadas recientemente']].map(([k, l]) => `<option value="${k}"${k === sortBy ? ' selected' : ''}>${T(l)}</option>`).join('')}</select>
     </div>
+    ${kinds.filter(([k, n]) => k !== 'normal' && n).length ? `<div class="chips mkinds"><button class="chip${kindFilter === 'all' ? ' on' : ''}" data-kind="all">${T('Todas')}</button>${kinds.filter(([, n]) => n).map(([k, n]) =>
+      `<button class="chip k-${k}${kindFilter === k ? ' on' : ''}" data-kind="${k}">${T(kindName(k))} <small>${n}</small></button>`).join('')}</div>` : ''}
     ${Object.entries(tree).map(([g, groups]) => `<h3 class="mg">${ICONS[g] || ''} ${esc(GAMES[g]?.label || g)} <small>${sumOf(Object.values(groups).flat())}</small></h3>
       ${Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0])).map(([k, arr]) => `<details class="mset" open><summary>${esc(k || T('Todas'))} <small>· ${T('{0} cartas', arr.length)} · ${sumOf(arr)}</small></summary>
         ${arr.sort(SORTS[sortBy] || SORTS.num).map(row).join('')}</details>`).join('')}`).join('') || `<div class="msg">${T('Ninguna carta coincide con el filtro.')}</div>`}`
@@ -3760,6 +3773,7 @@ function showMine(view, keep){
   if ($('mgame')) $('mgame').onchange = e => { gameFilter = e.target.value; showMine(view, true); };
   if ($('mlist')) $('mlist').onchange = e => { listFilter = e.target.value; showMine(view, true); };
   if ($('mgroup')) $('mgroup').onchange = e => { groupBy = e.target.value; showMine(view, true); };
+  out.querySelectorAll('.mkinds .chip').forEach(b => b.onclick = () => { kindFilter = b.dataset.kind; showMine(view, true); });
   if ($('msort')) $('msort').onchange = e => { sortBy = e.target.value; showMine(view, true); };
   if ($('mfind')) $('mfind').oninput = e => { mq = e.target.value; clearTimeout(showMine.t); showMine.t = setTimeout(() => { showMine(view, true); const f = $('mfind'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }, 250); };
   if ($('notif')) $('notif').onclick = () => Notification.requestPermission().then(() => showMine(view, true));
