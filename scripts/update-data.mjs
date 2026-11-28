@@ -479,6 +479,36 @@ for (const [key, G] of Object.entries(GAMES)) {
     console.log(`   ❌ Error en ${G.name}:`, e.message);
   }
 }
+// ---------- Mazos de Yu-Gi-Oh! (YGOPRODeck): mazos de torneo y meta, para «Buscar mazos» ----------
+// La web no puede pedirlos directamente (YGOPRODeck no lo permite desde otras páginas), así que los guardamos aquí.
+async function loadDecks(){
+  const cats = [['Tournament Meta Decks', 'torneo', 6], ['Meta Decks', 'meta', 2]];
+  const out = [], seen = new Set();
+  const ids = x => { try { return JSON.parse(x || '[]').map(Number).filter(Boolean); } catch (e) { return []; } };
+  const today = new Date().toISOString().slice(0, 10);
+  for (const [cat, k, pages] of cats) for (let p = 0; p < pages; p++) {
+    const list = await getJSON(`https://ygoprodeck.com/api/decks/getDecks.php?_sft_category=${encodeURIComponent(cat)}&limit=50&offset=${p * 50}`).catch(e => { console.log('   ⚠️', e.message); return []; });
+    for (const d of list || []) {
+      if (seen.has(d.deckNum)) continue; seen.add(d.deckNum);
+      out.push({ id: d.deckNum, n: d.deck_name, c: k, t: d.tournamentName || '', pl: d.tournamentPlacement || '', pp: d.tournamentPlayerCount || null,
+        who: d.tournamentPlayerName || d.username || '', at: /ago|hour|minute|day/i.test(d.submit_date || '') ? today : (d.submit_date || ''),
+        u: d.pretty_url, cv: Number(d.cover_card) || null, pr: Number(d.deck_price) || null, m: ids(d.main_deck), e: ids(d.extra_deck), s: ids(d.side_deck) });
+    }
+    await sleep(1000);
+  }
+  return out;
+}
+if (!only || only === 'yugioh' || only === 'decks') {
+  console.log('\n== Mazos de Yu-Gi-Oh! (YGOPRODeck) ==');
+  try {
+    const decks = await loadDecks();
+    // conserva la fecha de los que ya teníamos
+    let old = {}; try { old = Object.fromEntries((JSON.parse(await readFile('data/decks.json', 'utf8')).decks || []).map(d => [d.id, d])); } catch (e) {}
+    for (const d of decks) if (old[d.id]?.at) d.at = old[d.id].at;
+    if (decks.length) await writeFile('data/decks.json', JSON.stringify({ updated: new Date().toISOString(), decks }));
+    console.log(`   ${decks.length} mazos`);
+  } catch (e) { console.log('   ❌ Error en mazos:', e.message); }
+}
 if (!only || only === 'duelmasters') {
   console.log('\n== Duel Masters (Torekakaku) ==');
   try {
