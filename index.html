@@ -135,6 +135,12 @@ window.PC_BG = /[?&]bg=1\b/.test(location.search) && window.parent !== window;</
   .chip.stc{border-color:#e0462f}
   .gchips{margin:0 0 12px}
   .mkinds{margin:0 0 12px}
+  .vspec:empty{display:none} .vspec{margin:0 0 12px}
+  .vspecs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+  .vs{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:2px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;padding:8px 10px;cursor:pointer;font:inherit}
+  .vs b{font-size:13px} .vs span{font-size:11.5px;color:var(--muted)} .vs i{font-style:normal;font-weight:800;font-size:14px;color:var(--good)}
+  .vs.st{border-color:#e0462f} .vs.of{border-color:#e0a3ff} .vs.gmr{border-color:#f2b632} .vs.str{border-color:#7a5cff}
+  .vs.on{background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent) inset}
   .mkinds .k-st{border-color:#e0462f} .mkinds .k-of{border-color:#e0a3ff} .mkinds .k-gmr{border-color:#f2b632} .mkinds .k-str{border-color:#7a5cff}
   .top5 .oft.t2{top:40px}
   .top5 .oft{top:24px}
@@ -990,7 +996,24 @@ function versionOrder(labels, vf){
 // Selector de versión: ordenar, filtrar por rareza o texto, saltar a la más cara / más barata,
 // carrusel con las versiones que pasan el filtro y desplegable con todas.
 // El estado del filtro se guarda en current.vf para que no se pierda al cambiar de versión.
+// Botones grandes con las versiones del mismo código cuando alguna es especial
+// (con sello, Overframe, GMR, Starlight): así se ve de un vistazo y se cambia con un toque.
+function drawSpecial(){
+  const box = $('vspec'); if (!box) return;
+  if (!current || current.items.length < 2) { box.innerHTML = ''; return; }
+  const labels = current.items.map(current.label), i = current.index;
+  const code = String(labels[i]?.t || '').split(' · ')[0];
+  const ks = labels.map((l, k) => k).filter(k => String(labels[k]?.t || '').split(' · ')[0] === code);
+  if (ks.length < 2 || !ks.some(k => labels[k].st || labels[k].of || labels[k].gmr || labels[k].str)) { box.innerHTML = ''; return; }
+  const name = l => [l.st && '🏅 ' + T('Con sello'), l.of && '🖼️ Overframe', l.gmr && '🏆 GMR', l.str && '✨ Starlight'].filter(Boolean).join(' · ') || T('Normal');
+  const alt = l => /alternate art/i.test(l.t) ? ' · ' + T('ilustración alternativa') : '';
+  box.innerHTML = `<p class="lbl2">${T('Versiones de {0}', esc(code))}</p><div class="vspecs">${ks.map(k => { const l = labels[k];
+    return `<button class="vs${k === i ? ' on' : ''}${l.st ? ' st' : l.of ? ' of' : l.gmr ? ' gmr' : l.str ? ' str' : ''}" data-k="${k}">
+      <b>${name(l)}</b><span>${esc(l.r || '')}${alt(l)}</span><i>${l.p || '—'}</i></button>`; }).join('')}</div>`;
+  box.querySelectorAll('.vs').forEach(b => b.onclick = () => jump(Number(b.dataset.k)));
+}
 function drawPicker(){
+  drawSpecial();
   const box = $('vpick'); if (!box || !current) return;
   const n = current.items.length, i = current.index;
   if (n < 2) { box.innerHTML = ''; return; }
@@ -1110,6 +1133,7 @@ function render(v){
         ${v.stamp ? `<p class="ofnote">${T('Con el sello del Yu-Gi-Oh! World Championship estampado en el cuadro del efecto. Tiene un precio distinto al de la versión sin sello.')}</p>` : ''}
         ${v.gmr ? `<p class="ofnote">${T('Grand Master Rare: tirada muy corta con número de serie. Casi no hay ventas, así que a veces no hay precio público. Puedes añadirla igual a tu colección y poner tu precio de compra con ✏️.')}</p>` : ''}
         ${v.overframe ? `<p class="ofnote">${T('Versión Overframe (Extended Art): el dibujo sale del marco. Tiene un precio distinto al de la versión normal.')}${v.ofNoScan ? ' ' + T('Yugipedia aún no tiene foto de la versión Overframe: la imagen es la de la normal.') : ''}</p>` : ''}
+        <div class="vspec" id="vspec"></div>
         <div class="big"><div class="lbl">${T(v.mainLabel)}</div><div class="val">${v.mainValue || T('Sin precio')}</div>
           ${v.approx ? `<div class="approx">${T(v.approx)}</div>` : ''}
           ${v.hist ? '<div class="trend" id="trend"></div>' : ''}
