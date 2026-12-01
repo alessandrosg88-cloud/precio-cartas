@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Versión web (PC) de Precio Cartas. La app del teléfono (precio-telefono) usa estos mismos datos y diseño. -->
 <meta name="robots" content="noindex, nofollow">
-<script src="acceso.js?v=3"></script>
+<script src="acceso.js?v=4"></script>
 <link rel="icon" href="logo.jpg">
 <link rel="apple-touch-icon" href="logo.jpg">
 <meta name="theme-color" content="#6a44f2">
@@ -684,6 +684,15 @@ window.PC_BG = /[?&]bg=1\b/.test(location.search) && window.parent !== window;</
   }
   @media (min-width:1500px){ .list{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))} }
   @media (max-width:640px){ .vtools{flex-direction:column} .vtools select{width:100%} }
+
+  /* inicio: las cartas destacadas son lo principal (grandes, justo debajo del buscador) */
+  #gx .gxsec.feat{padding:18px 20px;margin:0 0 14px}
+  #gx .feat h3{font-size:20px}
+  #gx .feat .top5{gap:14px;padding-bottom:10px}
+  #gx .feat .top5 button{width:132px;border-radius:16px;padding:7px;font-size:12.5px}
+  #gx .feat .top5 img{border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+  #gx .feat .top5 b{font-size:14px}
+  @media (min-width:1000px){ #gx > .gxsec.feat{grid-column:span 12} #gx .feat .top5 button{width:172px} #gx > .hval{min-height:0} }
 </style>
 <!-- Diseño nuevo (noviembre 2026). En Perfil → Apariencia se puede volver al diseño clásico. -->
 <link rel="stylesheet" href="diseno.css?v=2" id="pcdiseno">
@@ -3128,10 +3137,11 @@ function homeHTML(){
     ${S.on ? `<span class="hlv">${T('Nv.')} ${levelOf(S.xp)}</span>` : ''}</div>
   <button class="hsearch" data-go="search">🔎 <span>${T('Busca una carta de {0}…', GAMES[game].label)}</span><b>📷</b></button>
 
+  ${top.length ? `<div class="gxsec feat"><h3>✨ ${T('Tus cartas destacadas')} <small>${cs.cur}</small></h3><div class="top5">${top.map((i, k) => cardTile(i.img, i.name, fm(i.value, i.cur), `data-col="${esc(i.__id)}"`, k + 1, i.game, histOf(i), specialOf(i))).join('')}</div></div>` : ''}
+
   <div class="hval">
     ${u ? (cs.it.length ? `<small>${T('Valor de tu colección')}</small><b>${totTxt(cs.tot)}</b>
-      <div class="hrow"><span>🃏 ${T('{0} cartas', cs.cards)}</span>${cs.nb ? `<span class="${cs.pl >= 0 ? 'up' : 'down'}">${cs.pl >= 0 ? '▲ +' : '▼ −'}${fm(Math.abs(cs.pl), cs.cur)} (${cs.inv ? (cs.pl / cs.inv * 100).toFixed(1) : '0'}%)</span>` : `<span>${T('Añade precios de compra para ver beneficios')}</span>`}</div>
-      ${cs.cur ? colChart(cs.cur) : ''}`
+      <div class="hrow"><span>🃏 ${T('{0} cartas', cs.cards)}</span>${cs.nb ? `<span class="${cs.pl >= 0 ? 'up' : 'down'}">${cs.pl >= 0 ? '▲ +' : '▼ −'}${fm(Math.abs(cs.pl), cs.cur)} (${cs.inv ? (cs.pl / cs.inv * 100).toFixed(1) : '0'}%)</span>` : `<span>${T('Añade precios de compra para ver beneficios')}</span>`}</div>`
       : `<small>${T('Valor de tu colección')}</small><b>—</b><div class="hrow"><span>${T('Tu colección está vacía. Busca una carta y añádela.')}</span></div>`)
     : `<small>${T('Mi colección')}</small><b style="font-size:20px">${T('Entra para guardar tus cartas y ver su valor')}</b><button class="gbtn" id="hLogin" style="margin-top:10px">👤 ${T('Entrar')} / ${T('Crear cuenta')}</button>`}
     <button class="hmore" data-go="col">${T('Ver colección')} ›</button></div>
@@ -3155,7 +3165,6 @@ function homeHTML(){
       return last.length ? `<div class="hmedals">${last.map(([id, ico, name]) => `<span class="hmedal" title="${esc(T(name))}"><i>${ico}</i>${T(name)}</span>`).join('')}<span class="hmedal more">${ACH.filter(a => S.ach[a[0]]).length}/${ACH.length} 🎖️</span></div>` : ''; })()}
     <button class="hmore" data-go="progress">${T('Todas las misiones y logros')} ›</button></div>` : ''}
 
-  ${top.length ? `<div class="gxsec"><h3>✨ ${T('Tus cartas destacadas')} <small>${cs.cur}</small></h3><div class="top5">${top.map((i, k) => cardTile(i.img, i.name, fm(i.value, i.cur), `data-col="${esc(i.__id)}"`, k + 1, i.game, histOf(i), specialOf(i))).join('')}</div></div>` : ''}
   ${rec.length ? `<div class="gxsec"><h3>🕒 ${T('Vistas recientemente')}</h3><div class="top5">${rec.map(r => cardTile(r.i, r.n, r.p.length ? fm(r.p.at(-1)[1], r.c) : '', `data-g="${esc(r.g)}" data-rq="${esc(r.q || r.n)}" data-s="${r.s ? 1 : 0}"`, 0, r.g, r.p, specialOf(r))).join('')}</div></div>` : ''}
 
   <div class="gxsec"><h3>📈 ${T('Evolución del mercado')} <small>${T('cartas que sigues')}</small></h3>
