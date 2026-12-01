@@ -39,6 +39,12 @@ html.bg-cards #cardBg{display:flex}
 @keyframes cardBgMove{from{transform:translateX(-50%)}to{transform:translateX(0)}}
 @media (prefers-reduced-motion:reduce){#cardBg .row{animation:none}}
 html.bg-cards .wrap{position:relative;z-index:1}
+/* cuadros en modo cristal sobre el fondo de cartas */
+html.bg-cards .quick button,html.bg-cards .gxsec,html.bg-cards .hval,html.bg-cards .hsearch,html.bg-cards .kpi,html.bg-cards .list .item,html.bg-cards .result,html.bg-cards .prof,html.bg-cards .menu-list,html.bg-cards .help{background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.04))!important;-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);border:1px solid rgba(255,255,255,.16)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 10px 30px rgba(0,0,0,.35)!important}
+html.bg-cards .gxsec .top5 button,html.bg-cards .gxsec .mis,html.bg-cards .gxsec .mrow{background:rgba(255,255,255,.06)!important;border-color:rgba(255,255,255,.12)!important}
+html.bg-cards .quick button i{background:rgba(255,255,255,.1)!important}
+/* las animaciones de entrada, al terminar, no deben quedarse aplicadas: si no, el cristal no difumina el fondo */
+html.bg-cards #gx,html.bg-cards #gx > *,html.bg-cards #out,html.bg-cards #out > *{animation-fill-mode:backwards!important}
 html.bg-cards nav.tabbar{background:rgba(17,16,22,.45)!important;backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border-right:1px solid rgba(255,255,255,.08)!important}
 html.bg-cards header.appbar{background:transparent!important}
 html.bg-cards header.appbar::before{content:"";position:absolute;inset:0;z-index:-1;background:rgba(17,16,22,.35);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6)}
