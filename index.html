@@ -3162,8 +3162,7 @@ function homeHTML(){
   <div class="gxsec"><h3>☀️ ${T('Misiones de hoy')} <small>${ms.filter(m => S.d.done[m.id]).length}/${ms.length}</small></h3>${ms.map(m => misHTML(m, S.d)).join('')}
     ${goals.map(g => { const v = Math.min(goalProg(g), g.n); return `<div class="mis"><span class="mi-ico">🏆</span><div class="mi-b">${esc(g.set || GAMES[g.game]?.label)}<div class="pbar"><i style="width:${v / g.n * 100}%"></i></div></div><span class="mi-x">${v}/${g.n}</span></div>`; }).join('')}
     ${(() => { const last = ACH.filter(a => S.ach[a[0]]).sort((a, b) => S.ach[b[0]] - S.ach[a[0]]).slice(0, 4);
-      return last.length ? `<div class="hmedals">${last.map(([id, ico, name]) => `<span class="hmedal" title="${esc(T(name))}"><i>${ico}</i>${T(name)}</span>`).join('')}<span class="hmedal more">${ACH.filter(a => S.ach[a[0]]).length}/${ACH.length} 🎖️</span></div>` : ''; })()}
-    <button class="hmore" data-go="progress">${T('Todas las misiones y logros')} ›</button></div>` : ''}
+      return last.length ? `<div class="hmedals">${last.map(([id, ico, name]) => `<span class="hmedal" title="${esc(T(name))}"><i>${ico}</i>${T(name)}</span>`).join('')}<span class="hmedal more">${ACH.filter(a => S.ach[a[0]]).length}/${ACH.length} 🎖️</span></div>` : ''; })()}</div>` : ''}
 
   ${rec.length ? `<div class="gxsec"><h3>🕒 ${T('Vistas recientemente')}</h3><div class="top5">${rec.map(r => cardTile(r.i, r.n, r.p.length ? fm(r.p.at(-1)[1], r.c) : '', `data-g="${esc(r.g)}" data-rq="${esc(r.q || r.n)}" data-s="${r.s ? 1 : 0}"`, 0, r.g, r.p, specialOf(r))).join('')}</div></div>` : ''}
 
