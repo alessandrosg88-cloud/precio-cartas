@@ -506,6 +506,8 @@ window.PC_BG = /[?&]bg=1\b/.test(location.search) && window.parent !== window;</
   body{overscroll-behavior-y:contain}
   @keyframes shimmer{from{background-position:-200% 0}to{background-position:200% 0}}
   .sk,.top5 img,.mvr img,.list .item img,.tile img,.mrow img{background:linear-gradient(90deg,var(--line) 25%,var(--accent-soft) 50%,var(--line) 75%) 0 0/200% 100%;animation:shimmer 1.3s linear infinite}
+  /* la animación de carga se quita en cuanto la imagen ha cargado (si no, se repinta sin parar) */
+  .top5 img.ok,.mvr img.ok,.list .item img.ok,.tile img.ok,.mrow img.ok{animation:none;background:none}
   .skel-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;grid-template-columns:260px 1fr;gap:22px}
   .sk{border-radius:10px} .sk-img{aspect-ratio:63/88;border-radius:12px} .sk-col{display:flex;flex-direction:column;gap:12px}
   img.ld.ld.ld{animation:none;background:var(--line)}
@@ -4122,6 +4124,16 @@ window.cuentaAPI = {
 <script src="extras.js?v=5"></script>
 <!-- Mazos de Yu-Gi-Oh!: crear con tu colección y buscar mazos de torneo (en «Reglas») -->
 <script src="mazos.js?v=8"></script>
-<script src="fondo.js?v=2"></script>
+<script src="fondo.js?v=3"></script>
+<script>
+/* Marca las imágenes ya cargadas para detener su animación «shimmer» */
+(function(){
+  var mark=function(im){ if(im.complete&&im.naturalWidth) im.classList.add('ok'); };
+  document.addEventListener('load',function(e){ if(e.target&&e.target.tagName==='IMG') e.target.classList.add('ok'); },true);
+  document.addEventListener('error',function(e){ if(e.target&&e.target.tagName==='IMG') e.target.classList.add('ok'); },true);
+  new MutationObserver(function(ms){ ms.forEach(function(m){ m.addedNodes.forEach(function(n){ if(n.nodeType!==1) return; if(n.tagName==='IMG') mark(n); else if(n.querySelectorAll) n.querySelectorAll('img').forEach(mark); }); }); }).observe(document.body,{childList:true,subtree:true});
+  document.querySelectorAll('img').forEach(mark);
+})();
+</script>
 </body>
 </html>
