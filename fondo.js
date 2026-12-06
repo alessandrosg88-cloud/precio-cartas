@@ -2,6 +2,7 @@
    Botón 🃏 junto al botón de tema. La elección se guarda en localStorage ('pc_fondo'). */
 (function () {
   'use strict';
+  if (window.PC_BG) return;   // la copia invisible que actualiza precios no necesita fondo
   const KEY = 'pc_fondo';
   const ICON = { cards: '🃏', still: '🖼️', black: '⚫', white: '⚪' };
   const LABEL = { cards: 'Cartas en movimiento', still: 'Cartas quietas', black: 'Fondo negro', white: 'Fondo blanco' };

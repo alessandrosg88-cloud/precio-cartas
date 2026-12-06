@@ -11,7 +11,8 @@
 <meta name="theme-color" content="#6a44f2">
 <script>try{var t=localStorage.getItem('pc_theme');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}
 // ?bg=1: copia invisible de la app que actualiza los precios de tus cartas en segundo plano
-window.PC_BG = /[?&]bg=1\b/.test(location.search) && window.parent !== window;</script>
+window.PC_BG = /[?&]bg=1\b/.test(location.search) && window.parent !== window;
+if (window.PC_BG) document.write('<style>*,*::before,*::after{animation:none!important;transition:none!important}</style>');</script>
 <title>Precio Cartas – Colezzioni Saglimbeni Medina</title>
 <style>
   /* Identidad Colezzioni: violeta coleccionista + oro. Tema: auto / claro / oscuro (html[data-theme]) */
@@ -3535,7 +3536,7 @@ document.body.appendChild(pill);
 let fr = null, st = '', killT = 0;
 const today = () => { try { return localStorage.getItem(KEY) === dayKey(); } catch (e) { return false; } };
 function show(txt, p){ pill.hidden = false; pill.innerHTML = `<span>${esc(txt)}</span><i style="width:${Math.round((p || 0) * 100)}%"></i>`; }
-function stop(){ if (fr) { fr.remove(); fr = null; } clearTimeout(killT); pill.classList.add('out'); setTimeout(() => { pill.hidden = true; pill.classList.remove('out'); }, 300); }
+function stop(){ if (fr) { fr.remove(); fr = null; } clearTimeout(killT); window.dispatchEvent(new Event('pc:bgdone')); pill.classList.add('out'); setTimeout(() => { pill.hidden = true; pill.classList.remove('out'); }, 300); }
 function start(force){
   if (fr) return window.pcToast?.('🔄', T('Ya se están actualizando los precios'));
   const api = window.cuentaAPI;
@@ -3560,7 +3561,7 @@ addEventListener('message', e => {
     if (view === 'home') window.GX?.drawHome(); else if (view === 'me' && !current) showProfile();
   }
 });
-window.pcBg = { start, status: () => fr ? st : today() ? T('Hoy') + ' ✓' : '' };
+window.pcBg = { start, busy: () => !!fr, status: () => fr ? st : today() ? T('Hoy') + ' ✓' : '' };
 // arranca sola una vez al día, unos segundos después de abrir la app con la sesión iniciada
 addEventListener('pc:col', function once(){ removeEventListener('pc:col', once); setTimeout(() => { if (document.visibilityState === 'visible') start(false); }, 5000); });
 
@@ -3727,6 +3728,20 @@ $('lforgot').onclick = () => {
 };
 
 // ---------- Sesión y datos ----------
+let uiDirty = false;
+function snapUI(){
+  uiDirty = false;
+  drawAcct(); drawMine();
+  keepPlace(() => { colEvent(); if (mineView) showMine(mineView, true); });
+}
+// al redibujar, conserva dónde estabas (scroll) y el campo en el que escribías
+function keepPlace(fn){
+  const y = window.scrollY, a = document.activeElement, id = a && a.id, s = a && a.selectionStart, e = a && a.selectionEnd;
+  fn();
+  if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+  if (id && document.activeElement?.id !== id) { const n = document.getElementById(id); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(s, e); } catch (_) {} } }
+}
+window.addEventListener('pc:bgdone', () => { if (uiDirty) snapUI(); });
 onAuthStateChanged(auth, u => {
   if (u && !u.displayName) setTimeout(askName, 1500);
   setTimeout(() => window.dispatchEvent(new Event('cuenta')));
@@ -3735,9 +3750,12 @@ onAuthStateChanged(auth, u => {
   itemsReady = false;
   if (u) unsub = onSnapshot(collection(db, 'users', u.uid, 'items'), snap => {
     items = new Map(snap.docs.map(d => [d.id, d.data()])); itemsReady = true;
-    drawAcct(); drawMine(); colEvent();
     if (!window.PC_BG && !fixOFImgs.done) { fixOFImgs.done = 1; setTimeout(fixOFImgs, 3000); }
-    if (mineView) showMine(mineView, true);
+    // Mientras se actualizan los precios en segundo plano llega un cambio por cada carta:
+    // en vez de redibujar la pantalla decenas de veces (los «saltitos»), se redibuja una sola vez al terminar.
+    // Los cambios que haces tú (hasPendingWrites) se muestran al momento.
+    if (!snap.metadata.hasPendingWrites && window.pcBg?.busy?.()) { uiDirty = true; return; }
+    snapUI();
   });
   drawAcct(); drawMine();
   if (!u && mineView) { mineView = null; out.innerHTML = ''; }
@@ -4124,7 +4142,7 @@ window.cuentaAPI = {
 <script src="extras.js?v=5"></script>
 <!-- Mazos de Yu-Gi-Oh!: crear con tu colección y buscar mazos de torneo (en «Reglas») -->
 <script src="mazos.js?v=8"></script>
-<script src="fondo.js?v=4"></script>
+<script src="fondo.js?v=5"></script>
 <script>
 /* Marca las imágenes ya cargadas para detener su animación «shimmer» */
 (function(){
