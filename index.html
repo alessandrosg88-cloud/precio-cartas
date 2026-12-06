@@ -1210,7 +1210,7 @@ function render(v){
     if (a.pv) out.querySelector('.big .val').innerHTML = a.pv;
     out.querySelectorAll('.alt').forEach(x => x.classList.toggle('on', x === b));
     const l = [...out.querySelectorAll('.links a')].find(x => x.href.includes('yugipedia.com/wiki/File:'));
-    if (l) l.href = `https://yugipedia.com/wiki/File:${encodeURIComponent(a.file)}`;
+    if (l && a.file) l.href = `https://yugipedia.com/wiki/File:${encodeURIComponent(a.file)}`;
   });
   if (n > 1) { $('prev').onclick = () => go(-1); $('next').onclick = () => go(1); }
   slideDir = 0;
@@ -1643,7 +1643,14 @@ const ED_NAME = { '1E': '1ª edición', 'UE': 'Edición ilimitada', 'LE': 'Edici
 const EXTRA_NAME = { 'Reprint': 'Reimpresión', '25thAnniversaryEdition': '25 aniversario' };
 const scanLabel = x => [T(ED_NAME[x.ed] || x.ed || ''), ...x.extra.map(e => T(EXTRA_NAME[e] || e))].filter(Boolean).join(' · ');
 // of = true: versión Overframe (Yugipedia la marca con «-EA»); false: la normal; undefined: cualquiera
+// Fotos elegidas a mano cuando el escaneo de Yugipedia no es el bueno («CÓDIGO|rareza» -> id de producto de TCGplayer)
+const FOTO_FIJA = {
+  'LC01-EN005|Quarter Century Secret Rare': 491812, // Mago Oscuro (el de Yugipedia es la versión alemana)
+};
 function pickScan(scans, code, rarity, of){
+  const fija = code && FOTO_FIJA[String(code).toUpperCase() + '|' + rarity];
+  if (fija) return { url: `https://tcgplayer-cdn.tcgplayer.com/product/${fija}_in_1000x1000.jpg`, file: '', set: String(code).toUpperCase().split('-')[0],
+    reg: ygpRegion(code), rar: (RAR_ABBR[rarity] || [''])[0], ed: undefined, extra: [] };
   if (!scans?.length) return null;
   const set = code ? String(code).toUpperCase().split('-')[0] : null;
   const reg = code ? ygpRegion(code) : 'EN';
@@ -2145,7 +2152,7 @@ function yugiohView(c, set, scan, group = [], pr = null, loc = {}){
             ...(set?.ocg === 'JP' ? [['BIGWEB (Japón)', `https://www.bigweb.co.jp/ja/products/yugioh/list?name=${encodeURIComponent(set.set_code)}`], ['Yuyu-tei (Japón)', `https://yuyu-tei.jp/sell/ygo/s/search?search_word=${encodeURIComponent(set.set_code)}`],
               ['Mercari (Japón)', `https://jp.mercari.com/search?keyword=${encodeURIComponent(set.set_code)}`]] : []),
             ...(set?.ocg ? [['Lista de la expansión (Yugipedia)', `https://yugipedia.com/wiki/Special:Search?search=${encodeURIComponent(set.set_code)}`]] : []),
-            ['Ficha', c.ygoprodeck_url], ['Foto (Yugipedia)', scan ? `https://yugipedia.com/wiki/File:${encodeURIComponent(scan.file)}` : null]],
+            ['Ficha', c.ygoprodeck_url], ['Foto (Yugipedia)', scan?.file ? `https://yugipedia.com/wiki/File:${encodeURIComponent(scan.file)}` : null]],
     reload: async () => { const n = (await getJSON(`${YGO}/cardinfo.php?id=${c.id}`))?.data?.[0]; if (n) { Object.assign(c, n); drawCurrent(); } },
     openSet: set && !set.ocg && !set.ygp ? () => openYugiohSet(set.set_name) : null,
     howto: async () => {
