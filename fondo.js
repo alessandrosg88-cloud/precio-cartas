@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   const KEY = 'pc_fondo';
-  const ICON = { cards: '🃏', black: '⚫', white: '⚪' };
-  const LABEL = { cards: 'Cartas en movimiento', black: 'Fondo negro', white: 'Fondo blanco' };
+  const ICON = { cards: '🃏', still: '🖼️', black: '⚫', white: '⚪' };
+  const LABEL = { cards: 'Cartas en movimiento', still: 'Cartas quietas', black: 'Fondo negro', white: 'Fondo blanco' };
 
   // ---------- imágenes (más Yu-Gi-Oh! y Pokémon, sin pasarse)
   const ygo = [89631139, 46986414, 74677422, 70781052, 44508094, 23995346, 55144522, 33396948, 38033121,
@@ -40,6 +40,7 @@ html.bg-cards #cardBg{display:flex}
 #cardBg img{height:200px;width:143px;object-fit:cover;border-radius:6px;display:block}
 @keyframes cardBgMove{from{transform:translateX(-50%)}to{transform:translateX(0)}}
 @media (prefers-reduced-motion:reduce){#cardBg .row{animation:none}}
+html.bg-still #cardBg .row{animation-play-state:paused;will-change:auto}
 html.bg-cards .wrap{position:relative;z-index:1}
 /* cuadros en modo cristal sobre el fondo de cartas.
    El desenfoque (backdrop-filter) se recalcula en cada fotograma mientras las cartas se mueven,
@@ -108,8 +109,10 @@ html[data-theme=light] #bgPickMenu button:hover{background:rgba(0,0,0,.06)}`;
   let btn, menu;
   function apply(mode, save) {
     if (!ICON[mode]) mode = 'cards';
-    if (mode === 'cards') buildBg();
-    root.classList.toggle('bg-cards', mode === 'cards');
+    const withCards = mode === 'cards' || mode === 'still';
+    if (withCards) buildBg();
+    root.classList.toggle('bg-cards', withCards);
+    root.classList.toggle('bg-still', mode === 'still');
     forceTheme(mode === 'white' ? 'light' : 'dark');
     if (save) try { localStorage.setItem(KEY, mode); } catch (e) {}
     if (btn) {
