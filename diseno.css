@@ -79,7 +79,8 @@ button,a,.chip,.tile,.item,.vs,.mz-row,.top5 button,input{transition:background-
 
 /* ---------- Cartas protagonistas ---------- */
 .top5{gap:18px!important;padding:4px 2px 14px!important}
-.top5 button{width:132px!important;background:transparent!important;border:0!important;border-radius:0!important;padding:0!important}
+.top5 button{width:148px!important;background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.18)!important;border-radius:14px!important;padding:8px 8px 6px!important}
+.top5 .rk{top:4px;left:4px}
 .top5 img,.top5 .noimg{border-radius:5%/3.6%!important;box-shadow:var(--shadow)}
 .top5 img{transition:transform .3s var(--ease),box-shadow .3s var(--ease)}
 .top5 button:hover img{transform:translateY(-4px);box-shadow:var(--lift)}
