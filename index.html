@@ -220,7 +220,6 @@ if (window.PC_BG) document.write('<style>*,*::before,*::after{animation:none!imp
   .bar h2{font-size:20px;margin:0}
   .bar select{font-size:15px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text)}
   .back{background:none;border:0;color:var(--accent);cursor:pointer;font-size:15px;margin-bottom:10px;padding:0}
-  .back,#back,#pback,#mzback{display:none!important} /* botones "← Volver" ocultos */
   .gbtn{display:inline-block;margin-top:10px;padding:8px 14px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
   details.howto{margin:16px 0 0;border:2px solid var(--accent-soft);border-radius:12px;padding:10px 14px}
   details.howto summary{cursor:pointer;font-weight:700;font-size:16px}
@@ -973,7 +972,7 @@ function loading(t = T('Buscando…')){ out.innerHTML = `<div class="msg">${t}</
 function error(t){ out.innerHTML = `<div class="msg err">${t}</div>`; }
 function toTop(){ if (out.getBoundingClientRect().top < 0) out.scrollIntoView({ block: 'start' }); }
 function remember(fn){ backStack.push(fn); }
-function backBtn(){ return backStack.length ? `<button class="back" id="back">${T('← Volver')}</button>` : ''; }
+function backBtn(){ return backStack.length ? `<button class="back" id="back">${T('← Volver').replace(/^\s*[←‹<]\s*/,'')}</button>` : ''; }
 function wireBack(){ const b = $('back'); if (b) b.onclick = () => { const fn = backStack.pop(); fn && fn(); }; }
 
 // ===================== EMPRESAS DE GRADEO =====================
@@ -3028,7 +3027,7 @@ function showProgress(){
   const left = (() => { const n = new Date(); const e = new Date(n); e.setHours(24, 0, 0, 0); const h = Math.floor((e - n) / 36e5); return T('{0} h para nuevas misiones', h); })();
   const sets = [...new Set(colStats.items.filter(i => i.qty > 0 && i.set).map(i => i.set))].sort();
   const got = ACH.filter(a => S.ach[a[0]]).length;
-  out.innerHTML = `<button class="back" id="pback">${T('← Volver')}</button>
+  out.innerHTML = `<button class="back" id="pback">${T('← Volver').replace(/^\s*[←‹<]\s*/,'')}</button>
     ${S.on ? heroHTML(true) : ''}
     <div class="gxsec gx-toggle"><span><b>🎮 ${T('Gamificación')}</b><br><small class="note">${T('XP, misiones y logros. Es opcional: no afecta a precios ni a tu colección.')}</small></span>
       <button class="sw${S.on ? ' on' : ''}" id="gxsw" aria-label="${T('Gamificación')}"></button></div>

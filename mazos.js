@@ -273,7 +273,7 @@ async function archMissing(a, own, freq, page){
   const row = (c, n) => `<div class="mz-row${n ? '' : ' miss'}"><img src="${img(c.id)}" alt="" loading="lazy"><span class="nm">${esc(own[c.id]?.name || c.name)}<small>${T(KIND[kindOfCard(c)])}${n ? ' · ' + T('tienes {0}', n) : ''}${freq[c.id] ? ' · ' + T('en {0} mazos de torneo', freq[c.id]) : ''}${banTxt(c) ? ' · ' + T(banTxt(c)) : ''}</small></span>
     <span class="ct" style="min-width:64px">${price(c) ? fmtE(price(c)) : ''}</span>${n ? '' : `<button data-buy="${c.id}" title="${T('Ver precio')}">🔎</button>`}</div>`;
   const top = miss.slice(0, 15), cost = top.reduce((s, c) => s + price(c), 0);
-  page(`<button class="link" id="mzback">← ${T('Volver a «¿Qué mazo puedo hacer?»')}</button>
+  page(`<button class="link" id="mzback">${T('Volver a «¿Qué mazo puedo hacer?»')}</button>
     <h3 style="margin:8px 0 2px">🧬 ${esc(a)}</h3>
     <p class="note">${T('Tienes {0} de las {1} cartas de {2}. Las que faltan están ordenadas por lo que más se usan en torneos.', have.length, cards.length, esc(a))}</p>
     ${top.length ? `<div class="mz-warn">🛒 ${T('Las {0} más importantes que te faltan costarían unos {1} (una de cada, la edición más barata en Cardmarket).', top.length, fmtE(cost))}</div>` : `<div class="mz-ok">✅ ${T('¡Tienes todas las cartas de este arquetipo!')}</div>`}
@@ -438,7 +438,7 @@ async function openDeck(d, col, page){
       return `<div class="mz-row${falta ? ' miss' : ''}"><img src="${img(id)}" alt="" loading="lazy"><span class="nm">${esc(c?.name || '#' + id)}<small>${T(KIND[kindOfCard(c)])}${o != null ? ' · ' + (falta ? T('te faltan {0}', falta) : T('la tienes')) : ''}${pe ? ' · ' + T('desde') + ' ' + fmtE(pe) : ''}${banTxt(c) ? ' · ' + T(banTxt(c)) : ''}</small></span><span class="ct">${n}×</span></div>`; }).join('') + '</div>';
   };
   const body = sec('Main Deck', d.m) + sec('Extra Deck', d.e) + (d.s.length ? sec('Side Deck', d.s) : '');
-  page(`<button class="link" id="mzback">← ${T('Volver a los mazos')}</button>
+  page(`<button class="link" id="mzback">${T('Volver a los mazos')}</button>
     <h3 style="margin:8px 0 2px">${esc(d.n)}</h3>
     <p class="note">${esc([d.pl, d.t, d.who, d.pp ? T('{0} jugadores', d.pp) : ''].filter(Boolean).join(' · '))}</p>
     ${col ? (missN ? `<div class="mz-warn">🛒 ${T('Te faltan {0} cartas', missN)}${missE ? ' · ' + T('unos {0} en Cardmarket (la edición más barata)', fmtE(missE)) : ''}</div>` : `<div class="mz-ok">✅ ${T('¡Tienes todas las cartas de este mazo!')}</div>`) : ''}
