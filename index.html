@@ -3954,7 +3954,7 @@ function showMine(view, keep){
   const invSame = sumBy(withBuy.filter(i => i.value && (i.buyCur || i.cur) === i.cur), i => [i.cur, i.buy * i.qty]);
   const plTxt = Object.entries(pl).map(([c, v]) => `<span class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : '−'}${fmt(Math.abs(v), c) || fmt(0.001, c)}${invSame[c] ? ` (${(v / invSame[c] * 100).toFixed(1)}%)` : ''}</span>`).join(' ') || '—';
   const mainCur = Object.entries(tot).sort((a, b) => b[1] - a[1])[0]?.[0];
-  const top = lc.filter(i => i.value && i.cur === mainCur).sort((a, b) => b.value - a.value).slice(0, 5);
+  const top = lc.filter(i => i.value && i.cur === mainCur).sort((a, b) => b.value - a.value).slice(0, 12);
   let H = {}; try { H = JSON.parse(localStorage.getItem('pc_colhist_' + user?.uid)) || {}; } catch (e) {}
   const hpts = Object.keys(H).sort().filter(d => fxDay(H[d], mainCur)).map(d => ({ l: new Date(d).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short' }), v: fxDay(H[d], mainCur) }));
   const nCards = view === 'fav' ? list.length : list.reduce((s, i) => s + i.qty, 0);
