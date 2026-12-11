@@ -9,7 +9,7 @@
 // =====================================================================
 (() => {
   const ADMIN = 'colezzionisaglimbenimedina@gmail.com';
-  const PERMITIDOS = [ADMIN, 'giova9955@gmail.com'];
+  const PERMITIDOS = [ADMIN, 'giova9955@gmail.com', 'alessandrosg88@gmail.com'];
   const allowed = e => PERMITIDOS.includes(String(e || '').trim().toLowerCase());
   const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
   const CFG = {
