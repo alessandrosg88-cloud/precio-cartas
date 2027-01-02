@@ -1,43 +1,43 @@
 {
  "onepiece": {
   "name": "One Piece",
-  "cards": 7671,
-  "updated": "2027-01-01T14:59:30.630Z"
+  "cards": 7672,
+  "updated": "2027-01-02T13:47:11.480Z"
  },
  "dragonball": {
   "name": "Dragon Ball",
   "cards": 18678,
-  "updated": "2027-01-01T14:59:32.305Z"
+  "updated": "2027-01-02T13:47:12.401Z"
  },
  "digimon": {
   "name": "Digimon",
   "cards": 9780,
-  "updated": "2027-01-01T14:59:34.037Z"
+  "updated": "2027-01-02T13:47:13.313Z"
  },
  "lorcana": {
   "name": "Lorcana",
   "cards": 3823,
-  "updated": "2027-01-01T14:59:34.686Z"
+  "updated": "2027-01-02T13:47:13.629Z"
  },
  "gundam": {
   "name": "Gundam",
   "cards": 2203,
-  "updated": "2027-01-01T14:59:35.337Z"
+  "updated": "2027-01-02T13:47:14.088Z"
  },
  "riftbound": {
   "name": "League of Legends (Riftbound)",
   "cards": 1823,
-  "updated": "2027-01-01T14:59:35.497Z"
+  "updated": "2027-01-02T13:47:14.489Z"
  },
  "weiss": {
   "name": "Weiß Schwarz",
   "cards": 32583,
-  "updated": "2027-01-01T14:59:38.558Z"
+  "updated": "2027-01-02T13:47:15.964Z"
  },
  "wow": {
   "name": "World of Warcraft",
   "cards": 4672,
-  "updated": "2027-01-01T14:59:41.418Z"
+  "updated": "2027-01-02T13:47:16.893Z"
  },
  "duelmasters": {
   "name": "Duel Masters",
